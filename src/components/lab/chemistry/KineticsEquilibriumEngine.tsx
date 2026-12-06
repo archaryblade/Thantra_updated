@@ -16,6 +16,7 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
   practical,
   onCaptureRow,
   onSetInteraction,
+  resetSignal,
 }) => {
   const { t, lang } = useI18n();
   const isSi = lang === 'si';
@@ -28,16 +29,20 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
   const [visualPaused, setVisualPaused] = useState(false);
   const [animTime, setAnimTime] = useState(0);
 
-  const [fescnStress, setFescnStress] = useState<'Control' | '+FeCl3' | '+KSCN' | '+Na2HPO4' | 'Warm'>('Control');
+  const [fescnStress, setFescnStress] = useState<'Control' | '+FeCl3' | '+KSCN' | '+Na2HPO4' | '+NaOH' | 'Warm'>('Control');
   const [no2TempC, setNo2TempC] = useState(25);
-  const [saltName, setSaltName] = useState<'NaCl' | 'CH3COONa' | 'NH4Cl' | 'FeCl3' | 'Na2CO3'>('NH4Cl');
+  const [saltName, setSaltName] = useState<'NaCl' | 'CH3COONa' | 'NH4Cl' | 'FeCl3' | 'AlCl3' | 'CH3COONH4' | 'Na2CO3'>('NH4Cl');
 
   useEffect(() => {
     setElapsedS(0);
     setClockRunning(false);
+    setVisualPaused(false);
     setTempFactor(1.0);
+    setFescnStress('Control');
+    setNo2TempC(25);
+    setSaltName('NH4Cl');
     setConcVal(mode === 'mg_hcl_rate' ? 1.0 : mode === 'sulfur_clock' ? 20 : 2);
-  }, [practical.id, mode]);
+  }, [practical.id, mode, resetSignal]);
 
   const targetTimeS = useMemo(() => {
     if (mode === 'mg_hcl_rate') return Number((24 / (Math.max(0.25, concVal) * tempFactor)).toFixed(1));
@@ -47,22 +52,23 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
 
   const clockRunningRef = useRef(clockRunning);
   clockRunningRef.current = clockRunning;
-  const visualPausedRef = useRef(visualPaused);
-  visualPausedRef.current = visualPaused;
+  const elapsedRef = useRef(elapsedS);
+  elapsedRef.current = elapsedS;
   const targetRef = useRef(targetTimeS);
   targetRef.current = targetTimeS;
 
   useLabRaf(!visualPaused, (dt) => {
     setAnimTime((s) => s + dt);
     if (clockRunningRef.current) {
-      setElapsedS((s) => {
-        const next = s + dt * 5.2;
-        if (next >= targetRef.current) {
-          setClockRunning(false);
-          return targetRef.current;
-        }
-        return next;
-      });
+      const next = elapsedRef.current + dt * 5.2;
+      if (next >= targetRef.current) {
+        elapsedRef.current = targetRef.current;
+        setElapsedS(targetRef.current);
+        setClockRunning(false);
+      } else {
+        elapsedRef.current = next;
+        setElapsedS(next);
+      }
     }
   });
 
@@ -71,19 +77,23 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
     CH3COONa: { ph: 8.8, nature: 'Basic (Anion Hydrolysis)', natureSi: 'භාෂ්මික (ඇනායන ජල විච්ඡේදනය)', color: '#0284c7' },
     NH4Cl: { ph: 5.1, nature: 'Acidic (Cation Hydrolysis)', natureSi: 'ආම්ලික (කැටායන ජල විච්ඡේදනය)', color: '#f97316' },
     FeCl3: { ph: 2.3, nature: 'Strongly Acidic ([Fe(H₂O)₆]³⁺)', natureSi: 'තද ආම්ලික ([Fe(H₂O)₆]³⁺)', color: '#dc2626' },
+    AlCl3: { ph: 3.1, nature: 'Strongly Acidic ([Al(H₂O)₆]³⁺)', natureSi: 'තද ආම්ලික ([Al(H₂O)₆]³⁺)', color: '#ea580c' },
+    CH3COONH4: { ph: 7.0, nature: 'Neutral (Weak Acid + Weak Base)', natureSi: 'උදාසීන (දුබල අම්ල + භෂ්ම)', color: '#10b981' },
     Na2CO3: { ph: 11.4, nature: 'Strongly Basic (CO₃²⁻)', natureSi: 'තද භාෂ්මික (CO₃²⁻)', color: '#6d28d9' },
   };
 
   const handleCapture = () => {
     if (mode === 'mg_hcl_rate' || mode === 'sulfur_clock' || mode === 'iodine_clock') {
-      const invT = mode === 'mg_hcl_rate' ? Number((1 / targetTimeS).toFixed(4)) : Number((1000 / targetTimeS).toFixed(2));
-      onCaptureRow({ conc: concVal, t: targetTimeS, invT });
+      const tObs = elapsedS > 0 ? Number(elapsedS.toFixed(1)) : targetTimeS;
+      const invT = mode === 'mg_hcl_rate' ? Number((1 / Math.max(0.1, tObs)).toFixed(4)) : Number((1000 / Math.max(0.1, tObs)).toFixed(2));
+      onCaptureRow({ conc: concVal, t: tObs, invT });
     } else if (mode === 'le_chatelier_fescn') {
       const shiftMap: Record<typeof fescnStress, [string, string]> = {
         Control: ['At equilibrium', 'Amber-orange'],
         '+FeCl3': ['Shifts forward (→)', 'Deep blood-red'],
         '+KSCN': ['Shifts forward (→)', 'Deep blood-red'],
         '+Na2HPO4': ['Shifts backward (←)', 'Almost colourless (Fe³⁺ masked)'],
+        '+NaOH': ['Shifts backward (←)', 'Red-brown Fe(OH)₃ ppt formed'],
         Warm: ['Shifts backward (←, ΔH < 0)', 'Lighter yellow-orange'],
       };
       onCaptureRow({ perturbation: fescnStress, shift: shiftMap[fescnStress][0], colour: shiftMap[fescnStress][1] });
@@ -269,12 +279,15 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
                     ? '#7f1d1d'
                     : fescnStress === '+Na2HPO4'
                       ? '#fef3c7'
-                      : fescnStress === 'Warm'
-                        ? '#f59e0b'
-                        : '#d97706'
+                      : fescnStress === '+NaOH'
+                        ? '#9a3412'
+                        : fescnStress === 'Warm'
+                          ? '#f59e0b'
+                          : '#d97706'
                 }
                 fillOpacity="0.9"
               />
+              {fescnStress === '+NaOH' && <ellipse cx="270" cy="150" rx="22" ry="6" fill="#7c2d12" />}
               {[0, 1, 2].map((idx) => (
                 <circle key={idx} cx={270 + Math.cos(animTime * 2 + idx * 2) * 14} cy={118 + Math.sin(animTime * 2.5 + idx) * 16} r="2.5" fill="#fef08a" fillOpacity="0.45" />
               ))}
@@ -338,7 +351,7 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
             }
             valueText={`${concVal} ${mode === 'sulfur_clock' ? 'cm³' : 'mol dm⁻³'}`}
             min={mode === 'sulfur_clock' ? 10 : 0.5}
-            max={mode === 'sulfur_clock' ? 40 : 2.5}
+            max={mode === 'sulfur_clock' ? 50 : 2.5}
             step={mode === 'sulfur_clock' ? 10 : 0.5}
             value={concVal}
             onChange={(v) => {
@@ -362,6 +375,16 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
               {isSi ? 'ඔරලෝසුව අරඹන්න' : 'Start Clock'}
             </LabButton>
             <LabButton
+              variant="secondary"
+              onClick={() => {
+                onSetInteraction?.('interacted', true);
+                setElapsedS(targetTimeS);
+                setClockRunning(false);
+              }}
+            >
+              {isSi ? `අන්ත ලක්ෂ්‍යයට (${targetTimeS} s)` : `Finish Run (${targetTimeS} s)`}
+            </LabButton>
+            <LabButton
               onClick={() => {
                 setElapsedS(0);
                 setClockRunning(false);
@@ -376,7 +399,7 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
 
       {mode === 'le_chatelier_fescn' && (
         <div className="flex flex-wrap gap-1.5">
-          {(['Control', '+FeCl3', '+KSCN', '+Na2HPO4', 'Warm'] as const).map((s) => (
+          {(['Control', '+FeCl3', '+KSCN', '+Na2HPO4', '+NaOH', 'Warm'] as const).map((s) => (
             <LabChip
               key={s}
               selected={fescnStress === s}
@@ -408,7 +431,7 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
 
       {mode === 'salt_hydrolysis' && (
         <div className="flex flex-wrap gap-1.5">
-          {(['NaCl', 'CH3COONa', 'NH4Cl', 'FeCl3', 'Na2CO3'] as const).map((s) => (
+          {(['NaCl', 'CH3COONa', 'NH4Cl', 'FeCl3', 'AlCl3', 'CH3COONH4', 'Na2CO3'] as const).map((s) => (
             <LabChip
               key={s}
               selected={saltName === s}
@@ -424,7 +447,11 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
         </div>
       )}
 
-      <LabButton variant="primary" onClick={handleCapture}>
+      <LabButton
+        variant="primary"
+        disabled={isKinetic && elapsedS < targetTimeS - 0.05 && elapsedS <= 0}
+        onClick={handleCapture}
+      >
         <Plus className="h-3.5 w-3.5" />
         {t('lab.recordReading')}
       </LabButton>

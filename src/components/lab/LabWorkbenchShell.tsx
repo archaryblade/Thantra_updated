@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Collapsible, Tabs } from 'radix-ui';
 import {
   AlertTriangle,
-  Beaker,
+  Box,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
-  Circle,
   Compass,
   Flame,
+  FlaskConical,
   Gauge,
   HelpCircle,
   Lock,
@@ -16,6 +18,8 @@ import {
   ShieldAlert,
   SkipForward,
   Sparkles,
+  Thermometer,
+  Timer,
   Wrench,
   Zap,
 } from 'lucide-react';
@@ -24,7 +28,6 @@ import type { ApparatusIconKind } from '../../lib/labWorkbenchData.ts';
 import {
   getWorkbenchDef,
   type LabWorkbenchMode,
-  type WorkbenchApparatusItem,
   type WorkbenchBenchState,
   type WorkbenchEvalContext,
 } from '../../lib/labWorkbenchDefs.ts';
@@ -44,22 +47,27 @@ interface LabWorkbenchShellProps {
 function renderApparatusIcon(kind: ApparatusIconKind) {
   switch (kind) {
     case 'gauge':
-      return <Gauge className="h-3.5 w-3.5 text-sky-500" />;
+      return <Gauge className="h-3.5 w-3.5 shrink-0 text-sky-500" />;
     case 'balance':
-      return <Scale className="h-3.5 w-3.5 text-emerald-500" />;
+      return <Scale className="h-3.5 w-3.5 shrink-0 text-emerald-500" />;
     case 'electric':
-      return <Zap className="h-3.5 w-3.5 text-amber-500" />;
-    case 'thermal':
+      return <Zap className="h-3.5 w-3.5 shrink-0 text-amber-500" />;
     case 'burner':
-      return <Flame className="h-3.5 w-3.5 text-orange-500" />;
+      return <Flame className="h-3.5 w-3.5 shrink-0 text-orange-500" />;
+    case 'thermal':
+      return <Thermometer className="h-3.5 w-3.5 shrink-0 text-rose-500" />;
     case 'optics':
-      return <Compass className="h-3.5 w-3.5 text-violet-500" />;
-    case 'glassware':
+      return <Compass className="h-3.5 w-3.5 shrink-0 text-violet-500" />;
     case 'chemical':
-      return <Beaker className="h-3.5 w-3.5 text-cyan-500" />;
+    case 'glassware':
+      return <FlaskConical className="h-3.5 w-3.5 shrink-0 text-cyan-500" />;
+    case 'specimen':
+      return <Box className="h-3.5 w-3.5 shrink-0 text-indigo-400" />;
+    case 'timer':
+      return <Timer className="h-3.5 w-3.5 shrink-0 text-teal-500" />;
     case 'stand':
     default:
-      return <Wrench className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />;
+      return <Wrench className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" />;
   }
 }
 
@@ -74,38 +82,36 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
   const isSi = lang === 'si';
 
   const def = useMemo(() => getWorkbenchDef(practical), [practical]);
+  const preRiggedIds = useMemo(() => def.apparatus.map((a) => a.id), [def.apparatus]);
 
   const [mode, setMode] = useState<LabWorkbenchMode>('guided');
   const [activeStep, setActiveStep] = useState<number>(0);
-  const [draggedId, setDraggedId] = useState<string | null>(null);
-  const [hoveredSlotId, setHoveredSlotId] = useState<string | null>(null);
   const [showWhy, setShowWhy] = useState<boolean>(true);
+  const [specsOpen, setSpecsOpen] = useState<boolean>(false);
+  const [selectedApparatusId, setSelectedApparatusId] = useState<string | null>(null);
   const [resetSignal, setResetSignal] = useState<number>(0);
 
   const [benchState, setBenchState] = useState<WorkbenchBenchState>(() => ({
-    placedIds: [],
+    placedIds: preRiggedIds,
     interactions: {},
     skippedStepIds: [],
     attemptSeed: Date.now() % 100000,
     readingsCount: 0,
   }));
 
-  // Reset bench cleanly whenever practical changes
   useEffect(() => {
     setActiveStep(0);
-    setDraggedId(null);
-    setHoveredSlotId(null);
+    setSelectedApparatusId(def.apparatus[0]?.id ?? null);
     setBenchState({
-      placedIds: [],
+      placedIds: def.apparatus.map((a) => a.id),
       interactions: {},
       skippedStepIds: [],
       attemptSeed: (Date.now() % 90000) + practical.id.length * 137,
       readingsCount: 0,
     });
     setResetSignal((n) => n + 1);
-  }, [practical.id]);
+  }, [practical.id, def.apparatus]);
 
-  // Keep readingsCount synced with parent rows
   useEffect(() => {
     setBenchState((prev) =>
       prev.readingsCount === rows.length ? prev : { ...prev, readingsCount: rows.length }
@@ -129,7 +135,6 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
     });
   }, [def.steps, evalCtx, benchState.skippedStepIds]);
 
-  // A step i is unlocked in Guided mode if i === 0 or every prior step is completed/skipped
   const unlockedMask = useMemo(() => {
     if (mode === 'sandbox') {
       return stepStatuses.map(() => true);
@@ -143,7 +148,6 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
     return mask;
   }, [mode, stepStatuses]);
 
-  // Auto-advance active step when current step completes in Guided Mode (only forward, gently)
   useEffect(() => {
     if (mode !== 'guided') return;
     const cur = stepStatuses[activeStep];
@@ -162,11 +166,6 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
     () => def.mistakeRules.filter((rule) => rule.active(evalCtx)),
     [def.mistakeRules, evalCtx]
   );
-
-  const placedSet = useMemo(() => new Set(benchState.placedIds), [benchState.placedIds]);
-  const allApparatusPlaced =
-    mode === 'sandbox' ||
-    (def.apparatus.length > 0 && def.apparatus.every((a) => placedSet.has(a.id)));
 
   const handleSetInteraction = useCallback(
     (key: string, value: boolean | number | string) => {
@@ -208,113 +207,70 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
     [handleSetInteraction]
   );
 
-  const placeItem = useCallback((id: string) => {
-    setBenchState((prev) => {
-      if (prev.placedIds.includes(id)) return prev;
-      return { ...prev, placedIds: [...prev.placedIds, id] };
-    });
-  }, []);
-
-  const removeItem = useCallback((id: string) => {
-    setBenchState((prev) => {
-      if (!prev.placedIds.includes(id)) return prev;
-      return { ...prev, placedIds: prev.placedIds.filter((x) => x !== id) };
-    });
-  }, []);
-
-  const placeAll = useCallback(() => {
-    setBenchState((prev) => ({
-      ...prev,
-      placedIds: def.apparatus.map((a) => a.id),
-    }));
-  }, [def.apparatus]);
-
   const handleResetBench = useCallback(() => {
     setActiveStep(0);
-    setDraggedId(null);
-    setHoveredSlotId(null);
     setBenchState({
-      placedIds: [],
+      placedIds: preRiggedIds,
       interactions: {},
       skippedStepIds: [],
       attemptSeed: (Date.now() % 90000) + 17,
       readingsCount: rows.length,
     });
     setResetSignal((n) => n + 1);
-  }, [rows.length]);
+  }, [preRiggedIds, rows.length]);
 
-  const handleSkipStep = useCallback((stepId: string, idx: number) => {
-    setBenchState((prev) => {
-      if (prev.skippedStepIds.includes(stepId)) return prev;
-      return { ...prev, skippedStepIds: [...prev.skippedStepIds, stepId] };
-    });
-    if (idx + 1 < def.steps.length) {
-      setActiveStep(idx + 1);
-    }
-  }, [def.steps.length]);
+  const handleSkipStep = useCallback(
+    (stepId: string, idx: number) => {
+      setBenchState((prev) => {
+        if (prev.skippedStepIds.includes(stepId)) return prev;
+        return { ...prev, skippedStepIds: [...prev.skippedStepIds, stepId] };
+      });
+      if (idx + 1 < def.steps.length) {
+        setActiveStep(idx + 1);
+      }
+    },
+    [def.steps.length]
+  );
 
   const completedStepsCount = stepStatuses.filter((s) => s.completed || s.skipped).length;
   const activeStepObj = stepStatuses[Math.min(activeStep, Math.max(0, stepStatuses.length - 1))];
-
-  const handleDropOnSlot = (item: WorkbenchApparatusItem, e: React.DragEvent<HTMLElement>) => {
-    e.preventDefault();
-    setHoveredSlotId(null);
-    const idFromTransfer = e.dataTransfer.getData('text/plain') || draggedId;
-    if (idFromTransfer === item.id || !idFromTransfer) {
-      placeItem(item.id);
-    } else if (def.apparatus.some((a) => a.id === idFromTransfer)) {
-      placeItem(idFromTransfer);
-    }
-    setDraggedId(null);
-  };
+  const selectedApparatus =
+    def.apparatus.find((a) => a.id === selectedApparatusId) ?? def.apparatus[0] ?? null;
 
   return (
     <div className="space-y-4">
-      {/* Top Workbench Toolbar: Guided vs Free Sandbox + Progress + Reset */}
-      <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="glass-subtle inline-flex rounded-lg p-0.5">
-            <button
-              type="button"
-              onClick={() => setMode('guided')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                mode === 'guided'
-                  ? 'accent-btn shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-              }`}
-            >
-              <PackageCheck className="h-3.5 w-3.5" />
-              {t('lab.guidedMode')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('sandbox')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                mode === 'sandbox'
-                  ? 'accent-btn shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {t('lab.sandboxMode')}
-            </button>
-          </div>
+      {/* Top Workbench Toolbar: Guided vs Free Sandbox + Step Progress + Reset */}
+      <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-3">
+          <Tabs.Root value={mode} onValueChange={(v) => setMode(v as LabWorkbenchMode)}>
+            <Tabs.List className="glass-subtle inline-flex rounded-lg p-0.5">
+              <Tabs.Trigger
+                value="guided"
+                className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-slate-900 data-[state=active]:accent-btn data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
+              >
+                <PackageCheck className="h-3.5 w-3.5" />
+                {t('lab.guidedMode')}
+              </Tabs.Trigger>
+              <Tabs.Trigger
+                value="sandbox"
+                className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-slate-900 data-[state=active]:accent-btn data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {t('lab.sandboxMode')}
+              </Tabs.Trigger>
+            </Tabs.List>
+          </Tabs.Root>
 
-          <span className="font-mono text-[11px] text-slate-600 tabular-nums dark:text-slate-300">
-            {t('lab.placedProgress', {
-              placed: def.apparatus.filter((a) => placedSet.has(a.id)).length,
-              total: def.apparatus.length,
-            })}{' '}
-            · {completedStepsCount}/{def.steps.length} {t('lab.stepsLabel')}
+          <span className="font-mono text-[11px] font-medium text-slate-600 tabular-nums dark:text-slate-300">
+            {completedStepsCount}/{def.steps.length} {t('lab.stepsLabel')}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {!allApparatusPlaced && (
-            <LabButton size="xs" variant="active" onClick={placeAll}>
-              {t('lab.placeAll')}
-            </LabButton>
-          )}
+        <div className="flex items-center gap-2">
+          <span className="hidden items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 sm:inline-flex">
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            {t('lab.benchReady')}
+          </span>
           <LabButton size="xs" variant="secondary" onClick={handleResetBench}>
             <RotateCcw className="h-3 w-3" />
             {t('lab.resetBench')}
@@ -333,7 +289,7 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
         </div>
       )}
 
-      {/* Active Sandbox / Procedural Mistake Banners (Icon + Consequence + Why) */}
+      {/* Active Sandbox / Procedural Mistake Banners */}
       {activeMistakes.length > 0 && (
         <div className="space-y-2">
           {activeMistakes.map((rule) => {
@@ -371,150 +327,12 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
         </div>
       )}
 
-      {/* Stage 1: Interactive Apparatus Tray & Bench Assembly Slots */}
-      <div className="glass-panel rounded-xl p-4">
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              {t('lab.apparatusBox')}
-            </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {t('lab.dropZoneHint', {
-                placed: def.apparatus.filter((a) => placedSet.has(a.id)).length,
-                total: def.apparatus.length,
-              })}
-            </p>
-          </div>
-          {allApparatusPlaced && mode === 'guided' && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              {t('lab.placed')}
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-          {/* Apparatus Tray */}
-          <div className="space-y-1.5 lg:col-span-5">
-            {def.apparatus.map((item) => {
-              const isPlaced = placedSet.has(item.id);
-              return (
-                <div
-                  key={item.id}
-                  draggable={!isPlaced}
-                  onDragStart={(e) => {
-                    setDraggedId(item.id);
-                    e.dataTransfer.setData('text/plain', item.id);
-                    e.dataTransfer.effectAllowed = 'move';
-                  }}
-                  onDragEnd={() => {
-                    setDraggedId(null);
-                    setHoveredSlotId(null);
-                  }}
-                  className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${
-                    isPlaced
-                      ? 'border-emerald-500/30 bg-emerald-500/8 text-slate-500 dark:text-slate-400'
-                      : 'glass-subtle cursor-grab text-slate-800 hover:border-[var(--accent-primary)] active:cursor-grabbing dark:text-slate-100'
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    {renderApparatusIcon(item.iconKind)}
-                    <div className="min-w-0">
-                      <div className="truncate font-medium">
-                        {isSi ? item.nameSi : item.name}
-                      </div>
-                      <div className="truncate font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                        {isSi ? item.specSi : item.spec}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => (isPlaced ? removeItem(item.id) : placeItem(item.id))}
-                    className={`shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
-                      isPlaced
-                        ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-700 hover:bg-rose-500/15 hover:text-rose-600 dark:text-emerald-300'
-                        : 'border border-slate-300 bg-white/80 text-slate-800 hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] dark:border-white/15 dark:bg-slate-800/80 dark:text-slate-100'
-                    }`}
-                  >
-                    {isPlaced ? t('lab.placed') : t('lab.placeOnBench')}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Bench Drop Slots */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:col-span-7">
-            {def.apparatus.map((item) => {
-              const isPlaced = placedSet.has(item.id);
-              const isHover = hoveredSlotId === item.slotId;
-              return (
-                <button
-                  key={item.slotId}
-                  type="button"
-                  onClick={() => (isPlaced ? removeItem(item.id) : placeItem(item.id))}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = 'move';
-                    if (hoveredSlotId !== item.slotId) setHoveredSlotId(item.slotId);
-                  }}
-                  onDragLeave={() => setHoveredSlotId((cur) => (cur === item.slotId ? null : cur))}
-                  onDrop={(e) => handleDropOnSlot(item, e)}
-                  className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition-all ${
-                    isPlaced
-                      ? 'border-emerald-500/45 bg-emerald-500/10 text-slate-900 dark:text-white'
-                      : isHover
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent-primary)]'
-                        : 'border-dashed border-slate-300 bg-slate-500/5 text-slate-600 hover:border-[var(--accent-primary)] dark:border-white/15 dark:text-slate-300'
-                  }`}
-                >
-                  <div className="flex w-full items-center justify-between gap-1.5">
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      {isSi ? item.slotLabelSi : item.slotLabel}
-                    </span>
-                    {isPlaced ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                    ) : (
-                      <Circle className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    )}
-                  </div>
-                  <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold">
-                    {renderApparatusIcon(item.iconKind)}
-                    <span className="truncate">
-                      {isPlaced ? (isSi ? item.nameSi : item.name) : t('lab.placeOnBench')}
-                    </span>
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
-                    {isSi ? item.roleSi : item.role}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Stage 2: Active Interactive Simulation Bench */}
+      {/* Stage 1 (Above-the-Fold): Active Interactive Simulation Bench */}
       <div className="glass-panel rounded-xl p-4">
         <p className="mb-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
           <span className="font-semibold text-slate-900 dark:text-white">{t('lab.aim')}: </span>
           {practical.aim}
         </p>
-
-        {!allApparatusPlaced && mode === 'guided' && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
-            <span className="inline-flex items-center gap-1.5">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-              {isSi
-                ? 'මඟපෙන්වන ක්‍රමයේදී උපකරණ මේසය මත තැබීමෙන් පසු පියවර සක්‍රීය වේ — නැතහොත් “සියල්ල තබන්න” ඔබන්න.'
-                : 'Assemble the apparatus on the bench slots above (or click Place All) to unlock all guided measurements.'}
-            </span>
-            <LabButton size="xs" variant="amber" onClick={placeAll}>
-              {t('lab.placeAll')}
-            </LabButton>
-          </div>
-        )}
 
         {practical.subject === 'physics' ? (
           <PhysicsSims
@@ -522,7 +340,7 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
             activeStep={activeStep}
             onCaptureRow={onCaptureRow}
             coachMode={mode}
-            allApparatusPlaced={allApparatusPlaced}
+            allApparatusPlaced
             benchState={benchState}
             onSetInteraction={handleSetInteraction}
             onSetInteractions={handleSetInteractions}
@@ -535,7 +353,7 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
             activeStep={activeStep}
             onCaptureRow={onCaptureRow}
             coachMode={mode}
-            allApparatusPlaced={allApparatusPlaced}
+            allApparatusPlaced
             benchState={benchState}
             onSetInteraction={handleSetInteraction}
             onSetInteractions={handleSetInteractions}
@@ -554,7 +372,7 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
             <span className="text-slate-500 dark:text-slate-400">
               {isSi
                 ? 'මෙවලම ඇදගෙන යන්න හෝ ස්ලයිඩර වෙනස් කර “පාඨාංකය සටහන් කරන්න” ඔබන්න.'
-                : 'Manipulate apparatus directly, inspect the Scale Loupe, and record readings into the Table & Graph.'}
+                : 'Manipulate apparatus directly, inspect calibration scales, and record readings into the Table & Graph.'}
             </span>
           )}
           {rows.length > 0 && onScrollToTable && (
@@ -569,7 +387,90 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
         </div>
       </div>
 
-      {/* Stage 3: Sequential Guided Steps + "Why Do We Do This?" Drawer */}
+      {/* Stage 2: Compact Bench Equipment & Calibration Specs Drawer */}
+      <Collapsible.Root
+        open={specsOpen}
+        onOpenChange={(open) => {
+          setSpecsOpen(open);
+          if (open) handleSetInteraction('inspectedApparatus', true);
+        }}
+        className="glass-panel rounded-xl"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="mr-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              {t('lab.equipmentStrip', { count: def.apparatus.length })}
+            </span>
+            {def.apparatus.map((item) => {
+              const active = specsOpen && selectedApparatus?.id === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedApparatusId(item.id);
+                    setSpecsOpen(true);
+                    handleSetInteraction('inspectedApparatus', true);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] transition-colors ${
+                    active
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] font-semibold text-slate-900 dark:text-white'
+                      : 'border-slate-200/80 bg-slate-500/5 text-slate-700 hover:border-slate-300 hover:text-slate-950 dark:border-white/10 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  {renderApparatusIcon(item.iconKind)}
+                  <span className="max-w-[165px] truncate">{isSi ? item.nameSi : item.name}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <Collapsible.Trigger asChild>
+            <button
+              type="button"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-sky-600 hover:bg-sky-500/10 dark:text-sky-400"
+            >
+              {specsOpen ? t('lab.hideSpecs') : t('lab.inspectSpecs')}
+              {specsOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+            </button>
+          </Collapsible.Trigger>
+        </div>
+
+        <Collapsible.Content className="border-t border-slate-200/70 px-4 py-3 dark:border-white/10">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {def.apparatus.map((item) => {
+              const isSelected = selectedApparatus?.id === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSelectedApparatusId(item.id)}
+                  className={`flex items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors ${
+                    isSelected
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                      : 'glass-subtle hover:border-slate-300 dark:hover:border-white/20'
+                  }`}
+                >
+                  <div className="mt-0.5">{renderApparatusIcon(item.iconKind)}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                      {isSi ? item.nameSi : item.name}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] text-sky-700 dark:text-sky-300">
+                      {isSi ? item.specSi : item.spec}
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                      {isSi ? item.roleSi : item.role}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </Collapsible.Content>
+      </Collapsible.Root>
+
+      {/* Stage 3: Sequential Guided Procedure + "Why Do We Do This?" Drawer */}
       <div className="glass-panel rounded-xl p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">

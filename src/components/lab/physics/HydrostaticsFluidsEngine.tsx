@@ -4,6 +4,7 @@ import type { SimEngineProps } from './types.ts';
 import { useI18n } from '../../../hooks/useI18n.ts';
 import { getSvgCoords } from '../svgPointer.ts';
 import { useLabRaf } from '../useLabRaf.ts';
+import { LabViewportTabs } from '../LabViewportTabs.tsx';
 import { createSeededRng, quantizeWithNoise } from '../../../lib/labSimUtils.ts';
 import {
   LabButton,
@@ -49,11 +50,20 @@ export const HydrostaticsFluidsEngine: React.FC<SimEngineProps> = ({
 
   const [running, setRunning] = useState(true);
   const [animPhase, setAnimPhase] = useState(0);
+  const [trialCount, setTrialCount] = useState(1);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragActiveRef = useRef(false);
 
   useEffect(() => {
+    setHlCm(14);
+    setTubeLoadG(10);
+    setQuillHcm(0);
+    setHeadCm(20);
+    setSlideWidthCm(7.5);
+    setCapRadiusMm(0.4);
+    setJaegerH1(2);
+    setTrialCount(1);
     setRdOverride(Number(practical.simParams.rd || 0.92));
     setLiquidLabel(String(practical.simParams.liquidName || 'Coconut Oil'));
     setTensionOverride(Number(practical.simParams.tensionMnm || 72));
@@ -61,6 +71,7 @@ export const HydrostaticsFluidsEngine: React.FC<SimEngineProps> = ({
     setAirBubble(false);
     setClipLeak(false);
     setColumnAdjusted(false);
+    setRunning(true);
   }, [practical.id, practical.simParams, resetSignal]);
 
   useLabRaf(running, (dt) => {
@@ -212,7 +223,8 @@ export const HydrostaticsFluidsEngine: React.FC<SimEngineProps> = ({
     } else if (mode === 'poiseuille') {
       onCaptureRow({ h: headCm, rate: out.rate ?? 0.25 });
     } else if (mode === 'slide_tension') {
-      onCaptureRow({ trial: '1', perim: out.perim ?? 15.2, mass: out.massG ?? 1.1, T: tensionMnm });
+      onCaptureRow({ trial: String(trialCount), perim: out.perim ?? 15.2, mass: out.massG ?? 1.1, T: tensionMnm });
+      setTrialCount((c) => c + 1);
     } else if (mode === 'capillary_rise') {
       onCaptureRow({ r: capRadiusMm, h: out.hCm ?? 3.6, T: tensionMnm });
     } else {
@@ -408,8 +420,8 @@ export const HydrostaticsFluidsEngine: React.FC<SimEngineProps> = ({
   const haresYWaterTop = clamp(beakerSurfaceY - haresHwPx + bob * 0.4, 42, beakerSurfaceY - 10);
   const haresYRightTop = clamp(beakerSurfaceY - haresHlPx - bob * 0.4, 42, beakerSurfaceY - 10);
 
-  return (
-    <div className="space-y-4">
+  const can3d = mode === 'weighted_tube';
+  const stageNode = (
       <div className="rounded-xl border border-slate-200/80 bg-slate-950 p-4 text-slate-100 dark:border-white/10">
         <LabCanvasHeader
           title={
@@ -718,6 +730,22 @@ export const HydrostaticsFluidsEngine: React.FC<SimEngineProps> = ({
           )}
         </svg>
       </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      {can3d ? (
+        <LabViewportTabs
+          preset="weighted_tube"
+          accentColor={0x38bdf8}
+          liquidLevel={Math.min(1, Math.max(0.1, ((out.lCm ?? 5) - 3) / 10))}
+          caption3d={readoutText}
+        >
+          {stageNode}
+        </LabViewportTabs>
+      ) : (
+        stageNode
+      )}
 
       <LabExampleBar examples={examples} />
 

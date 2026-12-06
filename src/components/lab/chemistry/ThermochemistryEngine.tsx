@@ -29,6 +29,7 @@ export const ThermochemistryEngine: React.FC<SimEngineProps> = ({
   practical,
   onCaptureRow,
   onSetInteraction,
+  resetSignal,
 }) => {
   const { t, lang } = useI18n();
   const isSi = lang === 'si';
@@ -49,10 +50,14 @@ export const ThermochemistryEngine: React.FC<SimEngineProps> = ({
   mixedRef.current = mixed;
 
   useEffect(() => {
+    setPairIdx(0);
+    setStepIdx(0);
     setMixed(false);
     setMixProgress(0);
     setMolarity(1.0);
-  }, [practical.id]);
+    setHeatCapCorr(true);
+    setRunning(true);
+  }, [practical.id, resetSignal]);
 
   useLabRaf(running, (dt) => {
     setStirPhase((s) => s + dt * 6);
@@ -79,17 +84,18 @@ export const ThermochemistryEngine: React.FC<SimEngineProps> = ({
   const stirY = Math.sin(stirPhase) * (mixed ? 7 : 1.5);
 
   const handleCapture = () => {
+    if (!mixed) return;
     if (mode === 'neutralization') {
       onCaptureRow({
         pair: curNeut.label,
-        dT: effDT || Number((curNeut.dT * molarity).toFixed(2)),
-        dH: effDH || curNeut.dH,
+        dT: effDT,
+        dH: effDH,
       });
     } else {
       onCaptureRow({
         step: curHess.label,
-        dT: effDT || Number((curHess.dT * molarity).toFixed(2)),
-        dH: effDH || curHess.dH,
+        dT: effDT,
+        dH: effDH,
       });
     }
   };
@@ -250,7 +256,7 @@ export const ThermochemistryEngine: React.FC<SimEngineProps> = ({
             ? `කැලරිමීටර තාප ධාරිතා ශෝධනය: ${heatCapCorr ? 'සක්‍රීය' : 'අක්‍රීය'}`
             : `Heat Capacity Correction: ${heatCapCorr ? 'ON' : 'OFF'}`}
         </LabChip>
-        <LabButton variant="primary" onClick={handleCapture}>
+        <LabButton variant="primary" disabled={!mixed} onClick={handleCapture}>
           <Plus className="h-3.5 w-3.5" />
           {t('lab.recordReading')}
         </LabButton>

@@ -4,6 +4,7 @@ import { Eye, EyeOff, Plus, RotateCcw } from 'lucide-react';
 import type { SimEngineProps } from './types.ts';
 import { useI18n } from '../../../hooks/useI18n.ts';
 import { KonvaCanvas } from '../KonvaStage.tsx';
+import { LabViewportTabs } from '../LabViewportTabs.tsx';
 import {
   createSeededRng,
   quantizeWithNoise,
@@ -81,6 +82,10 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
     setMass2G(200);
     setPulleyLX(108);
     setPulleyRX(432);
+    setPendLenM(0.7);
+    setSpringMassKg(0.2);
+    setYoungLoadKg(3);
+    setShowVectors(true);
     setParaUnknownG(Number(practical.simParams.unknownMassG || 250));
     setMomentsUnknownG(Number(practical.simParams.unknownMassG || 140));
     setGravityG(Number(practical.simParams.g || 9.78));
@@ -1106,8 +1111,7 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
 
   const hasContinuousMotion = mode !== 'youngs';
 
-  return (
-    <div className="space-y-4">
+  const stageNode = (
       <div className="rounded-xl border border-slate-200/80 bg-slate-950 p-4 text-slate-100 dark:border-white/10">
         <LabCanvasHeader
           title={`Konva + RK4 · ${mode.toUpperCase()}`}
@@ -1122,6 +1126,22 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
           deps={[mode, youngLoadKg, youngGpaVal]}
         />
       </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      {mode === 'pendulum' ? (
+        <LabViewportTabs
+          preset="pendulum_3d"
+          liquidLevel={(pendLenM - 0.35) / 0.75}
+          angleDeg={releaseDeg}
+          caption3d={readoutText}
+        >
+          {stageNode}
+        </LabViewportTabs>
+      ) : (
+        stageNode
+      )}
 
       {/* Interactive Test Examples */}
       <LabExampleBar examples={examples} />

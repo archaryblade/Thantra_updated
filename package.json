@@ -20,8 +20,8 @@
     "nous": "./bin/thantra.mjs"
   },
   "scripts": {
-    "dev": "tsx server.ts",
-    "start": "node server.ts",
+    "dev": "tsx server.ts --host 0.0.0.0",
+    "start": "node server.ts --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist dist-electron release server.js *.bundle.cjs *.jsc dist-electron/*.jsc dist-electron/**/*.jsc dist-electron/**/*.bundle.cjs",

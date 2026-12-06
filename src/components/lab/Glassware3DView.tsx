@@ -5,12 +5,22 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Eye, RotateCcw } from 'lucide-react';
 import { useI18n } from '../../hooks/useI18n.ts';
 
-export type Glassware3DPreset = 'weighted_tube' | 'titration_bench' | 'optics_ray';
+export type Glassware3DPreset =
+  | 'weighted_tube'
+  | 'titration_bench'
+  | 'optics_ray'
+  | 'calorimeter_3d'
+  | 'pendulum_3d'
+  | 'electrochem_3d';
 
-interface Glassware3DViewProps {
+export interface Glassware3DViewProps {
   preset: Glassware3DPreset;
   accentColor?: number;
+  secondaryColor?: number;
   liquidLevel?: number;
+  angleDeg?: number;
+  jacketOn?: boolean;
+  caption?: string;
 }
 
 type CameraViewKey = 'overview' | 'meniscus' | 'top';
@@ -61,7 +71,10 @@ function createGraduationTexture(renderer: THREE.WebGLRenderer, maxLabel = 1000)
   return tex;
 }
 
-const CAMERA_PRESETS: Record<Glassware3DPreset, Record<CameraViewKey, { pos: [number, number, number]; target: [number, number, number] }>> = {
+const CAMERA_PRESETS: Record<
+  Glassware3DPreset,
+  Record<CameraViewKey, { pos: [number, number, number]; target: [number, number, number] }>
+> = {
   weighted_tube: {
     overview: { pos: [3.2, 2.5, 4.1], target: [0, 1.0, 0] },
     meniscus: { pos: [0.3, 1.45, 2.5], target: [0, 1.35, 0] },
@@ -77,12 +90,31 @@ const CAMERA_PRESETS: Record<Glassware3DPreset, Record<CameraViewKey, { pos: [nu
     meniscus: { pos: [0, 1.35, 3.3], target: [0, 0.7, 0] },
     top: { pos: [0.05, 4.6, 0.5], target: [0, 0.5, 0] },
   },
+  calorimeter_3d: {
+    overview: { pos: [2.9, 2.3, 3.4], target: [0, 0.75, 0] },
+    meniscus: { pos: [0.1, 1.65, 2.4], target: [0, 0.9, 0] },
+    top: { pos: [0.1, 4.1, 1.1], target: [0, 0.6, 0] },
+  },
+  pendulum_3d: {
+    overview: { pos: [3.4, 2.4, 4.4], target: [0, 1.35, 0] },
+    meniscus: { pos: [0.05, 1.45, 3.8], target: [0, 1.35, 0] },
+    top: { pos: [0.2, 4.6, 1.8], target: [0, 1.1, 0] },
+  },
+  electrochem_3d: {
+    overview: { pos: [0.2, 2.5, 4.4], target: [0, 0.95, 0] },
+    meniscus: { pos: [0.0, 1.45, 3.2], target: [0, 0.95, 0] },
+    top: { pos: [0.0, 4.4, 1.3], target: [0, 0.75, 0] },
+  },
 };
 
 export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
   preset,
   accentColor = 0x38bdf8,
+  secondaryColor = 0x10b981,
   liquidLevel = 0.65,
+  angleDeg = 35,
+  jacketOn = true,
+  caption,
 }) => {
   const { lang } = useI18n();
   const isSi = lang === 'si';
@@ -92,11 +124,40 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 
   const camTargetRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; active: boolean }>({
-    pos: new THREE.Vector3(3.2, 2.5, 4.1),
-    target: new THREE.Vector3(0, 1.0, 0),
+    pos: new THREE.Vector3(...CAMERA_PRESETS[preset].overview.pos),
+    target: new THREE.Vector3(...CAMERA_PRESETS[preset].overview.target),
     active: false,
   });
   const requestRenderRef = useRef<() => void>(() => {});
+
+  // Live handles so props update without tearing down WebGL scene
+  const liveHandlesRef = useRef<{
+    liquidMat?: THREE.MeshPhysicalMaterial;
+    secondaryLiquidMat?: THREE.MeshPhysicalMaterial;
+    tubeGroup?: THREE.Group;
+    burLiq?: THREE.Mesh;
+    telGroup?: THREE.Group;
+    rayOutPivot?: THREE.Group;
+    jacketGroup?: THREE.Group;
+    pendPivot?: THREE.Group;
+    pendString?: THREE.Mesh;
+    pendBob?: THREE.Mesh;
+  }>({});
+
+  const liveValuesRef = useRef({
+    accentColor,
+    secondaryColor,
+    liquidLevel,
+    angleDeg,
+    jacketOn,
+  });
+  liveValuesRef.current = {
+    accentColor,
+    secondaryColor,
+    liquidLevel,
+    angleDeg,
+    jacketOn,
+  };
 
   const selectCameraPreset = (nextKey: CameraViewKey) => {
     setCamKey(nextKey);
@@ -110,6 +171,14 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
   };
 
   useEffect(() => {
+    const p = CAMERA_PRESETS[preset].overview;
+    setCamKey('overview');
+    camTargetRef.current = {
+      pos: new THREE.Vector3(...p.pos),
+      target: new THREE.Vector3(...p.target),
+      active: false,
+    };
+
     const container = mountRef.current;
     if (!container) return;
 
@@ -140,7 +209,7 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x09101d);
-    scene.fog = new THREE.FogExp2(0x09101d, 0.048);
+    scene.fog = new THREE.FogExp2(0x09101d, 0.045);
 
     let pmrem: THREE.PMREMGenerator | null = null;
     let envTex: THREE.Texture | null = null;
@@ -152,16 +221,15 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
       // fallback without PMREM
     }
 
-    const initial = CAMERA_PRESETS[preset].overview;
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 60);
-    camera.position.set(...initial.pos);
+    camera.position.set(...p.pos);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(...initial.target);
+    controls.target.set(...p.target);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
     controls.minDistance = 1.6;
-    controls.maxDistance = 9.0;
+    controls.maxDistance = 9.5;
     controls.maxPolarAngle = Math.PI * 0.49;
 
     const hemi = new THREE.HemisphereLight(0xcbe6ff, 0x1e293b, 0.95);
@@ -183,15 +251,14 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
       return item;
     };
 
-    // Benchtop surface + contact shadow plane
-    const benchGeo = track(new THREE.CylinderGeometry(4.5, 4.6, 0.12, 48));
+    const benchGeo = track(new THREE.CylinderGeometry(4.6, 4.7, 0.12, 48));
     const benchMat = track(new THREE.MeshStandardMaterial({ color: 0x1e2536, roughness: 0.72, metalness: 0.12 }));
     const bench = new THREE.Mesh(benchGeo, benchMat);
     bench.position.y = -0.06;
     bench.receiveShadow = true;
     scene.add(bench);
 
-    const shadowPlaneGeo = track(new THREE.CircleGeometry(1.55, 36));
+    const shadowPlaneGeo = track(new THREE.CircleGeometry(1.7, 36));
     const shadowPlaneMat = track(
       new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.48, depthWrite: false })
     );
@@ -203,26 +270,45 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
     const glassMat = track(
       new THREE.MeshPhysicalMaterial({
         color: 0xe6f4ff,
-        roughness: 0.1,
+        roughness: 0.08,
         metalness: 0,
         opacity: 0.3,
         transparent: true,
-        clearcoat: 0.85,
+        clearcoat: 0.9,
         depthWrite: false,
       })
     );
 
     const metalMat = track(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.24, metalness: 0.88 }));
     const darkIronMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.62, metalness: 0.4 }));
+    const brassMat = track(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.78 }));
+    const copperMat = track(new THREE.MeshStandardMaterial({ color: 0xc26d3b, roughness: 0.28, metalness: 0.86 }));
+    const woodMat = track(new THREE.MeshStandardMaterial({ color: 0x92582c, roughness: 0.68, metalness: 0.05 }));
+
+    const vals = liveValuesRef.current;
     const liquidMat = track(
       new THREE.MeshPhysicalMaterial({
-        color: accentColor,
+        color: vals.accentColor,
         roughness: 0.1,
         metalness: 0.02,
-        opacity: 0.68,
+        opacity: 0.72,
         transparent: true,
       })
     );
+    const secondaryLiquidMat = track(
+      new THREE.MeshPhysicalMaterial({
+        color: vals.secondaryColor,
+        roughness: 0.1,
+        metalness: 0.02,
+        opacity: 0.72,
+        transparent: true,
+      })
+    );
+
+    const handles: typeof liveHandlesRef.current = {
+      liquidMat,
+      secondaryLiquidMat,
+    };
 
     const gradTex = track(createGraduationTexture(renderer, preset === 'titration_bench' ? 50 : 1000));
     const gradMat = track(
@@ -231,41 +317,36 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
 
     if (preset === 'weighted_tube') {
       const group = new THREE.Group();
-      // Base foot + 1000mL cylinder
-      const footGeo = track(new THREE.CylinderGeometry(0.68, 0.74, 0.1, 6));
-      const foot = new THREE.Mesh(footGeo, glassMat);
+      const foot = new THREE.Mesh(track(new THREE.CylinderGeometry(0.68, 0.74, 0.1, 6)), glassMat);
       foot.position.y = 0.05;
       group.add(foot);
 
-      const cylGeo = track(new THREE.CylinderGeometry(0.46, 0.46, 2.35, 36, 1, true));
-      const cyl = new THREE.Mesh(cylGeo, glassMat);
+      const cyl = new THREE.Mesh(track(new THREE.CylinderGeometry(0.46, 0.46, 2.35, 36, 1, true)), glassMat);
       cyl.position.y = 1.28;
       cyl.renderOrder = 3;
       group.add(cyl);
 
-      const labelCylGeo = track(new THREE.CylinderGeometry(0.466, 0.466, 2.15, 32, 1, true));
-      const labelCyl = new THREE.Mesh(labelCylGeo, gradMat);
+      const labelCyl = new THREE.Mesh(track(new THREE.CylinderGeometry(0.466, 0.466, 2.15, 32, 1, true)), gradMat);
       labelCyl.position.y = 1.28;
       labelCyl.renderOrder = 4;
       group.add(labelCyl);
 
-      const waterH = 1.15 + liquidLevel * 0.55;
-      const waterGeo = track(new THREE.CylinderGeometry(0.43, 0.43, waterH, 32));
-      const water = new THREE.Mesh(waterGeo, liquidMat);
+      const waterH = 1.65;
+      const water = new THREE.Mesh(track(new THREE.CylinderGeometry(0.43, 0.43, waterH, 32)), liquidMat);
       water.position.y = 0.1 + waterH * 0.5;
       water.renderOrder = 1;
       group.add(water);
 
-      // Floating weighted test tube inside cylinder
       const tubeGroup = new THREE.Group();
-      const ttBodyGeo = track(new THREE.CylinderGeometry(0.16, 0.16, 1.55, 24, 1, true));
-      const ttBody = new THREE.Mesh(ttBodyGeo, glassMat);
+      const ttBody = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.16, 1.55, 24, 1, true)), glassMat);
       ttBody.position.y = 0.78;
       ttBody.renderOrder = 2;
       tubeGroup.add(ttBody);
 
-      const ttBottomGeo = track(new THREE.SphereGeometry(0.16, 20, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2));
-      const ttBottom = new THREE.Mesh(ttBottomGeo, glassMat);
+      const ttBottom = new THREE.Mesh(
+        track(new THREE.SphereGeometry(0.16, 20, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)),
+        glassMat
+      );
       ttBottom.position.y = 0.01;
       tubeGroup.add(ttBottom);
 
@@ -279,57 +360,57 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
         tubeGroup.add(pellet);
       }
 
-      tubeGroup.position.y = 0.45 + (1 - liquidLevel) * 0.35;
+      tubeGroup.position.y = 0.45 + (1 - vals.liquidLevel) * 0.45;
+      handles.tubeGroup = tubeGroup;
       group.add(tubeGroup);
       scene.add(group);
     } else if (preset === 'titration_bench') {
       const standGroup = new THREE.Group();
-      // Cast-iron base + white porcelain tile
-      const baseGeo = track(new THREE.BoxGeometry(1.75, 0.08, 1.15));
-      const base = new THREE.Mesh(baseGeo, darkIronMat);
+      const base = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.08, 1.15)), darkIronMat);
       base.position.set(0, 0.04, 0);
       base.castShadow = true;
       standGroup.add(base);
 
-      const tileGeo = track(new THREE.BoxGeometry(0.95, 0.03, 0.85));
       const tileMat = track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42, metalness: 0.02 }));
-      const tile = new THREE.Mesh(tileGeo, tileMat);
+      const tile = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.03, 0.85)), tileMat);
       tile.position.set(0.32, 0.095, 0);
       standGroup.add(tile);
 
-      // Chrome retort rod & burette clamp
-      const rodGeo = track(new THREE.CylinderGeometry(0.035, 0.035, 3.2, 18));
-      const rod = new THREE.Mesh(rodGeo, metalMat);
+      const rod = new THREE.Mesh(track(new THREE.CylinderGeometry(0.035, 0.035, 3.2, 18)), metalMat);
       rod.position.set(-0.55, 1.64, 0);
       standGroup.add(rod);
 
-      const armGeo = track(new THREE.CylinderGeometry(0.022, 0.022, 0.9, 14));
-      const arm = new THREE.Mesh(armGeo, metalMat);
+      const arm = new THREE.Mesh(track(new THREE.CylinderGeometry(0.022, 0.022, 0.9, 14)), metalMat);
       arm.rotation.z = Math.PI / 2;
       arm.position.set(-0.12, 2.25, 0);
       standGroup.add(arm);
 
-      // Burette glass tube + liquid + stopcock
-      const burGeo = track(new THREE.CylinderGeometry(0.08, 0.08, 2.1, 24, 1, true));
-      const bur = new THREE.Mesh(burGeo, glassMat);
+      const bur = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.08, 2.1, 24, 1, true)), glassMat);
       bur.position.set(0.32, 2.15, 0);
       bur.renderOrder = 3;
       standGroup.add(bur);
 
-      const burLiqH = Math.max(0.25, 1.8 * liquidLevel);
-      const burLiqGeo = track(new THREE.CylinderGeometry(0.068, 0.068, burLiqH, 20));
-      const burLiq = new THREE.Mesh(burLiqGeo, liquidMat);
-      burLiq.position.set(0.32, 1.15 + burLiqH * 0.5, 0);
+      const burGrad = new THREE.Mesh(track(new THREE.CylinderGeometry(0.083, 0.083, 1.85, 24, 1, true)), gradMat);
+      burGrad.position.set(0.32, 2.15, 0);
+      burGrad.renderOrder = 4;
+      standGroup.add(burGrad);
+
+      const titrantMat = track(
+        new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, roughness: 0.08, opacity: 0.55, transparent: true })
+      );
+      const burLiq = new THREE.Mesh(track(new THREE.CylinderGeometry(0.068, 0.068, 1.8, 20)), titrantMat);
+      const lvl = Math.max(0.08, vals.liquidLevel);
+      burLiq.scale.y = lvl;
+      burLiq.position.set(0.32, 1.15 + 0.9 * lvl, 0);
+      handles.burLiq = burLiq;
       standGroup.add(burLiq);
 
-      const cockGeo = track(new THREE.CylinderGeometry(0.03, 0.03, 0.24, 12));
       const cockMat = track(new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 }));
-      const cock = new THREE.Mesh(cockGeo, cockMat);
+      const cock = new THREE.Mesh(track(new THREE.CylinderGeometry(0.03, 0.03, 0.24, 12)), cockMat);
       cock.rotation.x = Math.PI / 2;
       cock.position.set(0.32, 1.05, 0);
       standGroup.add(cock);
 
-      // Conical flask (LatheGeometry)
       const pts = [
         new THREE.Vector2(0.0, 0.0),
         new THREE.Vector2(0.36, 0.0),
@@ -338,8 +419,7 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
         new THREE.Vector2(0.13, 0.85),
         new THREE.Vector2(0.16, 0.88),
       ];
-      const flaskGeo = track(new THREE.LatheGeometry(pts, 32));
-      const flask = new THREE.Mesh(flaskGeo, glassMat);
+      const flask = new THREE.Mesh(track(new THREE.LatheGeometry(pts, 32)), glassMat);
       flask.position.set(0.32, 0.115, 0);
       flask.renderOrder = 3;
       standGroup.add(flask);
@@ -347,67 +427,247 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
       const solPts = [
         new THREE.Vector2(0.0, 0.02),
         new THREE.Vector2(0.33, 0.02),
-        new THREE.Vector2(0.28, 0.22),
-        new THREE.Vector2(0.0, 0.22),
+        new THREE.Vector2(0.28, 0.24),
+        new THREE.Vector2(0.0, 0.24),
       ];
-      const solGeo = track(new THREE.LatheGeometry(solPts, 28));
-      const solMesh = new THREE.Mesh(solGeo, liquidMat);
+      const solMesh = new THREE.Mesh(track(new THREE.LatheGeometry(solPts, 28)), liquidMat);
       solMesh.position.set(0.32, 0.115, 0);
       solMesh.renderOrder = 1;
       standGroup.add(solMesh);
 
       scene.add(standGroup);
-    } else {
-      // optics_ray: Spectrometer turntable + glass equilateral prism + collimator & telescope
+    } else if (preset === 'optics_ray') {
       const optGroup = new THREE.Group();
-      const pedGeo = track(new THREE.CylinderGeometry(0.45, 0.65, 0.26, 32));
-      const ped = new THREE.Mesh(pedGeo, darkIronMat);
+      const ped = new THREE.Mesh(track(new THREE.CylinderGeometry(0.45, 0.65, 0.26, 32)), darkIronMat);
       ped.position.y = 0.13;
       optGroup.add(ped);
 
-      const tableGeo = track(new THREE.CylinderGeometry(0.88, 0.88, 0.08, 40));
-      const brassMat = track(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.78 }));
-      const table = new THREE.Mesh(tableGeo, brassMat);
+      const table = new THREE.Mesh(track(new THREE.CylinderGeometry(0.9, 0.9, 0.08, 40)), brassMat);
       table.position.y = 0.3;
       optGroup.add(table);
 
-      // Glass equilateral prism
-      const prismGeo = track(new THREE.CylinderGeometry(0.46, 0.46, 0.62, 3));
-      const prism = new THREE.Mesh(prismGeo, glassMat);
+      const prism = new THREE.Mesh(track(new THREE.CylinderGeometry(0.46, 0.46, 0.62, 3)), glassMat);
       prism.position.y = 0.66;
       prism.renderOrder = 3;
       optGroup.add(prism);
 
-      // Collimator & Telescope arms
       const armGeo = track(new THREE.CylinderGeometry(0.08, 0.1, 1.15, 20));
       const col = new THREE.Mesh(armGeo, darkIronMat);
       col.rotation.z = Math.PI / 2;
-      col.position.set(-1.15, 0.66, 0);
+      col.position.set(-1.18, 0.66, 0);
       optGroup.add(col);
 
-      const tel = new THREE.Mesh(armGeo, metalMat);
-      tel.rotation.z = Math.PI / 2;
-      tel.rotation.y = -0.62;
-      tel.position.set(0.95, 0.66, 0.68);
-      optGroup.add(tel);
-
-      // Incident & refracted laser ray beam
-      const rayMat = track(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-      const rayInGeo = track(new THREE.CylinderGeometry(0.015, 0.015, 1.35, 8));
-      const rayIn = new THREE.Mesh(rayInGeo, rayMat);
+      const rayMat = track(new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+      const rayIn = new THREE.Mesh(track(new THREE.CylinderGeometry(0.016, 0.016, 1.4, 8)), rayMat);
       rayIn.rotation.z = Math.PI / 2;
-      rayIn.position.set(-0.68, 0.66, 0);
+      rayIn.position.set(-0.7, 0.66, 0);
       optGroup.add(rayIn);
 
-      const rayOutGeo = track(new THREE.CylinderGeometry(0.015, 0.015, 1.3, 8));
-      const rayOut = new THREE.Mesh(rayOutGeo, track(new THREE.MeshBasicMaterial({ color: 0xf43f5e })));
+      // Pivoting telescope + emergent beam around central prism axis
+      const telGroup = new THREE.Group();
+      telGroup.position.set(0, 0.66, 0);
+      const tel = new THREE.Mesh(armGeo, metalMat);
+      tel.rotation.z = Math.PI / 2;
+      tel.position.set(1.18, 0, 0);
+      telGroup.add(tel);
+
+      const rayOutMat = track(new THREE.MeshBasicMaterial({ color: vals.accentColor }));
+      const rayOut = new THREE.Mesh(track(new THREE.CylinderGeometry(0.016, 0.016, 1.35, 8)), rayOutMat);
       rayOut.rotation.z = Math.PI / 2;
-      rayOut.rotation.y = -0.62;
-      rayOut.position.set(0.62, 0.66, 0.44);
-      optGroup.add(rayOut);
+      rayOut.position.set(0.68, 0, 0);
+      telGroup.add(rayOut);
+
+      telGroup.rotation.y = -((vals.angleDeg * Math.PI) / 180);
+      handles.telGroup = telGroup;
+      handles.rayOutPivot = telGroup;
+      optGroup.add(telGroup);
 
       scene.add(optGroup);
+    } else if (preset === 'calorimeter_3d') {
+      const calGroup = new THREE.Group();
+
+      // Optional wooden insulating jacket
+      const jacketGroup = new THREE.Group();
+      const outerWood = new THREE.Mesh(track(new THREE.CylinderGeometry(0.72, 0.72, 1.42, 36, 1, true)), woodMat);
+      outerWood.position.y = 0.72;
+      jacketGroup.add(outerWood);
+
+      const woodBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.74, 0.74, 0.08, 36)), woodMat);
+      woodBase.position.y = 0.04;
+      jacketGroup.add(woodBase);
+
+      const lid = new THREE.Mesh(track(new THREE.CylinderGeometry(0.74, 0.74, 0.06, 36)), woodMat);
+      lid.position.y = 1.44;
+      jacketGroup.add(lid);
+
+      jacketGroup.visible = Boolean(vals.jacketOn);
+      handles.jacketGroup = jacketGroup;
+      calGroup.add(jacketGroup);
+
+      // Inner polished copper calorimeter
+      const cup = new THREE.Mesh(track(new THREE.CylinderGeometry(0.46, 0.46, 1.24, 32, 1, true)), copperMat);
+      cup.position.y = 0.72;
+      calGroup.add(cup);
+
+      const cupBottom = new THREE.Mesh(track(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 32)), copperMat);
+      cupBottom.position.y = 0.11;
+      calGroup.add(cupBottom);
+
+      const calLiq = new THREE.Mesh(track(new THREE.CylinderGeometry(0.43, 0.43, 0.84, 28)), liquidMat);
+      calLiq.position.y = 0.56;
+      calGroup.add(calLiq);
+
+      // Thermometer stem + mercury bulb + stirrer rod
+      const therm = new THREE.Mesh(track(new THREE.CylinderGeometry(0.025, 0.025, 2.25, 12)), glassMat);
+      therm.position.set(0.14, 1.32, 0);
+      calGroup.add(therm);
+
+      const bulb = new THREE.Mesh(
+        track(new THREE.SphereGeometry(0.045, 14, 12)),
+        track(new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.2 }))
+      );
+      bulb.position.set(0.14, 0.24, 0);
+      calGroup.add(bulb);
+
+      const stirrer = new THREE.Mesh(track(new THREE.CylinderGeometry(0.015, 0.015, 1.8, 10)), copperMat);
+      stirrer.position.set(-0.16, 1.1, 0);
+      calGroup.add(stirrer);
+
+      scene.add(calGroup);
+    } else if (preset === 'pendulum_3d') {
+      const pendGroup = new THREE.Group();
+      const base = new THREE.Mesh(track(new THREE.BoxGeometry(1.4, 0.08, 0.95)), darkIronMat);
+      base.position.set(-0.55, 0.04, 0);
+      pendGroup.add(base);
+
+      const stand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.038, 0.038, 2.95, 16)), metalMat);
+      stand.position.set(-0.9, 1.5, 0);
+      pendGroup.add(stand);
+
+      const clampArm = new THREE.Mesh(track(new THREE.CylinderGeometry(0.024, 0.024, 1.15, 14)), metalMat);
+      clampArm.rotation.z = Math.PI / 2;
+      clampArm.position.set(-0.35, 2.75, 0);
+      pendGroup.add(clampArm);
+
+      const splitCork = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.075, 0.065, 0.14, 14)),
+        woodMat
+      );
+      splitCork.position.set(0.18, 2.75, 0);
+      pendGroup.add(splitCork);
+
+      const pendPivot = new THREE.Group();
+      pendPivot.position.set(0.18, 2.68, 0);
+
+      const strLen = 1.2 + vals.liquidLevel * 1.1;
+      const pendString = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.01, 0.01, 1.0, 8)),
+        track(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 }))
+      );
+      pendString.scale.y = strLen;
+      pendString.position.y = -strLen * 0.5;
+      pendPivot.add(pendString);
+
+      const pendBob = new THREE.Mesh(track(new THREE.SphereGeometry(0.16, 24, 18)), brassMat);
+      pendBob.position.y = -strLen;
+      pendBob.castShadow = true;
+      pendPivot.add(pendBob);
+
+      pendPivot.rotation.z = ((vals.angleDeg * Math.PI) / 180) * 0.8;
+      handles.pendPivot = pendPivot;
+      handles.pendString = pendString;
+      handles.pendBob = pendBob;
+      pendGroup.add(pendPivot);
+
+      scene.add(pendGroup);
+    } else {
+      // electrochem_3d: Twin half-cell beakers + agar KNO3 salt bridge + metal electrodes + voltmeter
+      const cellGroup = new THREE.Group();
+
+      const makeHalfCell = (xPos: number, liqMat: THREE.Material, elecColor: number) => {
+        const beaker = new THREE.Mesh(track(new THREE.CylinderGeometry(0.56, 0.52, 1.35, 32, 1, true)), glassMat);
+        beaker.position.set(xPos, 0.68, 0);
+        beaker.renderOrder = 3;
+        cellGroup.add(beaker);
+
+        const liq = new THREE.Mesh(track(new THREE.CylinderGeometry(0.51, 0.49, 0.92, 28)), liqMat);
+        liq.position.set(xPos, 0.48, 0);
+        liq.renderOrder = 1;
+        cellGroup.add(liq);
+
+        const elecMat = track(new THREE.MeshStandardMaterial({ color: elecColor, roughness: 0.25, metalness: 0.88 }));
+        const plate = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 1.45, 0.38)), elecMat);
+        plate.position.set(xPos + (xPos < 0 ? -0.18 : 0.18), 0.92, 0);
+        cellGroup.add(plate);
+      };
+
+      makeHalfCell(-1.05, liquidMat, 0x94a3b8);
+      makeHalfCell(1.05, secondaryLiquidMat, 0xd97706);
+
+      // Bent KNO3 salt bridge connecting the two beakers
+      const bridgeCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.82, 0.55, 0),
+        new THREE.Vector3(-0.82, 1.62, 0),
+        new THREE.Vector3(0.0, 1.78, 0),
+        new THREE.Vector3(0.82, 1.62, 0),
+        new THREE.Vector3(0.82, 0.55, 0),
+      ]);
+      const bridgeTube = new THREE.Mesh(track(new THREE.TubeGeometry(bridgeCurve, 28, 0.08, 12, false)), glassMat);
+      bridgeTube.renderOrder = 3;
+      cellGroup.add(bridgeTube);
+
+      // Voltmeter box on raised support
+      const meter = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, 0.55, 0.35)), darkIronMat);
+      meter.position.set(0, 2.2, -0.35);
+      cellGroup.add(meter);
+
+      const dial = new THREE.Mesh(
+        track(new THREE.PlaneGeometry(0.65, 0.32)),
+        track(new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }))
+      );
+      dial.position.set(0, 2.22, -0.165);
+      cellGroup.add(dial);
+
+      // Leads from electrodes to voltmeter
+      const wireMat = track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 }));
+      const leftWire = new THREE.Mesh(
+        track(
+          new THREE.TubeGeometry(
+            new THREE.CatmullRomCurve3([
+              new THREE.Vector3(-1.23, 1.65, 0),
+              new THREE.Vector3(-1.2, 2.2, -0.2),
+              new THREE.Vector3(-0.45, 2.2, -0.35),
+            ]),
+            16,
+            0.018,
+            8,
+            false
+          )
+        ),
+        wireMat
+      );
+      const rightWire = new THREE.Mesh(
+        track(
+          new THREE.TubeGeometry(
+            new THREE.CatmullRomCurve3([
+              new THREE.Vector3(1.23, 1.65, 0),
+              new THREE.Vector3(1.2, 2.2, -0.2),
+              new THREE.Vector3(0.45, 2.2, -0.35),
+            ]),
+            16,
+            0.018,
+            8,
+            false
+          )
+        ),
+        wireMat
+      );
+      cellGroup.add(leftWire, rightWire);
+
+      scene.add(cellGroup);
     }
+
+    liveHandlesRef.current = handles;
 
     let frameId = 0;
     let renderBusy = false;
@@ -524,13 +784,43 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
       if (renderer && renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
+      liveHandlesRef.current = {};
     };
-  }, [preset, accentColor, liquidLevel]);
+  }, [preset]);
+
+  // Update dynamic mesh transforms/materials without rebuilding the WebGL scene
+  useEffect(() => {
+    const h = liveHandlesRef.current;
+    if (h.liquidMat) h.liquidMat.color.setHex(accentColor);
+    if (h.secondaryLiquidMat) h.secondaryLiquidMat.color.setHex(secondaryColor);
+    if (h.tubeGroup) {
+      h.tubeGroup.position.y = 0.45 + (1 - liquidLevel) * 0.45;
+    }
+    if (h.burLiq) {
+      const lvl = Math.max(0.08, liquidLevel);
+      h.burLiq.scale.y = lvl;
+      h.burLiq.position.y = 1.15 + 0.9 * lvl;
+    }
+    if (h.telGroup) {
+      h.telGroup.rotation.y = -((angleDeg * Math.PI) / 180);
+    }
+    if (h.jacketGroup) {
+      h.jacketGroup.visible = jacketOn;
+    }
+    if (h.pendPivot && h.pendString && h.pendBob) {
+      const strLen = 1.2 + liquidLevel * 1.1;
+      h.pendString.scale.y = strLen;
+      h.pendString.position.y = -strLen * 0.5;
+      h.pendBob.position.y = -strLen;
+      h.pendPivot.rotation.z = ((angleDeg * Math.PI) / 180) * 0.8;
+    }
+    requestRenderRef.current();
+  }, [accentColor, secondaryColor, liquidLevel, angleDeg, jacketOn]);
 
   if (webglUnavailable) {
     return (
       <div className="flex h-[320px] flex-col items-center justify-center rounded-xl border border-slate-700 bg-slate-950 p-4 text-center text-xs text-slate-300">
-        {isSi ? '3D WebGL දසුන මෙම උපාංගයේ ලබාගත නොහැක — 2D දසුන භාවිතා කරන්න.' : '3D WebGL viewport unavailable on this device — switch to 2D schematic view.'}
+        {isSi ? '3D WebGL දසුන මෙම උපාංගයේ ලබාගත නොහැක — 2D දසුන භාවිතා කරන්න.' : '3D WebGL viewport unavailable on this device — switch to 2D view.'}
       </div>
     );
   }
@@ -539,12 +829,13 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
     <div className="relative overflow-hidden rounded-xl border border-slate-700/70 bg-slate-950">
       <div ref={mountRef} className="h-[320px] w-full" />
 
-      {/* Top minimal camera spec badge */}
-      <div className="pointer-events-none absolute left-3 top-2.5 rounded-md bg-slate-900/90 px-2.5 py-1 font-mono text-[10px] text-sky-300 border border-slate-700/80">
-        {isSi ? '3D අන්තර්ක්‍රියාකාරී වීදුරු උපකරණ · කරකවන්න / විශාලනය කරන්න' : '3D Borosilicate Glassware · Drag to Orbit · Scroll to Zoom'}
+      <div className="pointer-events-none absolute left-3 top-2.5 rounded-md border border-slate-700/80 bg-slate-900/90 px-2.5 py-1 font-mono text-[10px] text-sky-300">
+        {caption ||
+          (isSi
+            ? 'ත්‍රිමාණ විද්‍යාගාර උපකරණ · කරකවන්න / විශාලනය කරන්න'
+            : '3D Studio Hardware · Drag to Orbit · Scroll to Zoom')}
       </div>
 
-      {/* Collapsible bottom camera control dock (solid rgba surface, zero backdrop-blur) */}
       <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 flex-col items-center">
         <button
           type="button"
@@ -568,7 +859,7 @@ export const Glassware3DView: React.FC<Glassware3DViewProps> = ({
                 onClick={() => selectCameraPreset(k)}
                 className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${
                   camKey === k
-                    ? 'bg-sky-500/25 text-sky-300 border border-sky-400/50'
+                    ? 'border border-sky-400/50 bg-sky-500/25 text-sky-300'
                     : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >

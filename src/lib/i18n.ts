@@ -567,6 +567,12 @@ const EN = {
   'lab.sandboxActive': 'Sandbox Active — All apparatus & extremes unlocked. Experiment freely!',
   'lab.dropZoneHint': 'Drag or click apparatus from left box to assemble on bench ({placed}/{total})',
   'lab.taskComplete': 'Step objective complete',
+  'lab.equipmentStrip': 'Bench Equipment & Calibration Specs ({count})',
+  'lab.inspectSpecs': 'Inspect Specs',
+  'lab.hideSpecs': 'Hide Specs',
+  'lab.benchReady': 'Pre-Rigged & Calibrated',
+  'lab.studio2d': '2D Calibrated Bench',
+  'lab.studio3d': '3D Studio View',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -1138,6 +1144,12 @@ const SI: Record<I18nKey, string> = {
   'lab.sandboxActive': 'නිදහස් පරීක්ෂණ ක්‍රමය — සියලු උපකරණ හා සීමාවන් විවෘතයි!',
   'lab.dropZoneHint': 'වම් පෙට්ටියෙන් උපකරණ මේසය මතට ඇද දමන්න හෝ ක්ලික් කරන්න ({placed}/{total})',
   'lab.taskComplete': 'පියවරේ කාර්යය සම්පූර්ණයි',
+  'lab.equipmentStrip': 'මේස උපකරණ සහ ක්‍රමාංකන පිරිවිතර ({count})',
+  'lab.inspectSpecs': 'පිරිවිතර බලන්න',
+  'lab.hideSpecs': 'පිරිවිතර සඟවන්න',
+  'lab.benchReady': 'සවිකර ක්‍රමාංකනය කර ඇත',
+  'lab.studio2d': 'ද්විමාණ ක්‍රමාංකිත මේසය',
+  'lab.studio3d': 'ත්‍රිමාණ විද්‍යාගාර දසුන',
 };
 
 export const DICTIONARIES: Record<Language, Record<I18nKey, string>> = {

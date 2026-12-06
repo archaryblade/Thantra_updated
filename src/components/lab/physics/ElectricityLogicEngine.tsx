@@ -25,6 +25,7 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
   onCaptureRow,
   onSetInteraction,
   onSetInteractions,
+  resetSignal,
 }) => {
   const { t, lang } = useI18n();
   const isSi = lang === 'si';
@@ -34,6 +35,8 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
   const [coilTempC, setCoilTempC] = useState(50);
   const [jockeyCm, setJockeyCm] = useState(50);
   const [cellSel, setCellSel] = useState<'E1 (Leclanche)' | 'E2 (Daniell)'>('E1 (Leclanche)');
+  const [lockedL1, setLockedL1] = useState<number | null>(null);
+  const [lockedL2, setLockedL2] = useState<number | null>(null);
   const [shuntOhm, setShuntOhm] = useState(2);
   const [diodeV, setDiodeV] = useState(0.7);
   const [baseUa, setBaseUa] = useState(60);
@@ -54,11 +57,24 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
   runningRef.current = running;
 
   useEffect(() => {
+    setRheoCurrentA(0.3);
+    setCoilTempC(50);
+    setJockeyCm(50);
+    setCellSel('E1 (Leclanche)');
+    setLockedL1(null);
+    setLockedL2(null);
+    setShuntOhm(2);
+    setDiodeV(0.7);
+    setBaseUa(60);
+    setGateType('7408 AND');
+    setInX1(0);
+    setInX2(0);
     setEmfOverride(Number(practical.simParams.emfV || 1.51));
     setROhmOverride(Number(practical.simParams.rOhm || 0.45));
     setKneeOverride(Number(practical.simParams.kneeV || 0.68));
     setBetaOverride(Number(practical.simParams.beta || 140));
-  }, [practical.id, practical.simParams]);
+    setRunning(true);
+  }, [practical.id, practical.simParams, resetSignal]);
 
   const emfV = emfOverride;
   const rOhm = rOhmOverride;
@@ -206,9 +222,24 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
   const handleCapture = () => {
     if (mode === 'emf_cell') onCaptureRow({ I: rheoCurrentA, V: res.termV ?? 1.4 });
     else if (mode === 'metre_bridge') onCaptureRow({ theta: coilTempC, l: jockeyCm, ratio: res.ratio ?? 1.2 });
-    else if (mode === 'potentiometer_emf') onCaptureRow({ cell: 'Leclanche / Daniell', l1: Number(((e1V / driverV) * 100).toFixed(1)), l2: Number(((e2V / driverV) * 100).toFixed(1)), ratio: res.ratio ?? 1.36 });
-    else if (mode === 'potentiometer_r') onCaptureRow({ R: shuntOhm, invR: res.invR ?? 0.5, l: res.exactL ?? 50, invL: res.invL ?? 0.02 });
-    else if (mode === 'diode') onCaptureRow({ V: diodeV, I: res.iMa ?? 10 });
+    else if (mode === 'potentiometer_emf') {
+      const l1Obs = lockedL1 ?? (cellSel.startsWith('E1') ? Number(jockeyCm.toFixed(1)) : Number(((e1V / driverV) * 100).toFixed(1)));
+      const l2Obs = lockedL2 ?? (cellSel.startsWith('E2') ? Number(jockeyCm.toFixed(1)) : Number(((e2V / driverV) * 100).toFixed(1)));
+      onCaptureRow({
+        cell: 'Leclanche / Daniell',
+        l1: l1Obs,
+        l2: l2Obs,
+        ratio: Number((l1Obs / Math.max(0.1, l2Obs)).toFixed(2)),
+      });
+    } else if (mode === 'potentiometer_r') {
+      const lObs = Number(jockeyCm.toFixed(1));
+      onCaptureRow({
+        R: shuntOhm,
+        invR: res.invR ?? 0.5,
+        l: lObs,
+        invL: Number((1 / Math.max(1, lObs)).toFixed(4)),
+      });
+    } else if (mode === 'diode') onCaptureRow({ V: diodeV, I: res.iMa ?? 10 });
     else if (mode === 'transistor') onCaptureRow({ Ib: baseUa, Ic: res.icMa ?? 8.4 });
     else onCaptureRow({ gate: gateType, x1: inX1, x2: inX2, y: res.y ?? 0 });
   };
@@ -408,8 +439,14 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
               <text x="45" y="34" fill="#fca5a5" fontSize="9.5" fontFamily="monospace">+5V</text>
               <text x="45" y="180" fill="#7dd3fc" fontSize="9.5" fontFamily="monospace">GND</text>
 
-              <rect x="195" y="56" width="150" height="92" rx="6" fill="#1e293b" stroke="#64748b" strokeWidth="2" />
-              <circle cx="207" cy="102" r="5" fill="#0f172a" stroke="#64748b" strokeWidth="1.5" />
+              <rect x="195" y="56" width="150" height="92" rx="6" fill="#0f172a" stroke="#64748b" strokeWidth="2" />
+              {Array.from({ length: 7 }).map((_, idx) => (
+                <g key={idx}>
+                  <rect x={208 + idx * 20} y="49" width="7" height="7" rx="1" fill="#94a3b8" />
+                  <rect x={208 + idx * 20} y="148" width="7" height="7" rx="1" fill="#94a3b8" />
+                </g>
+              ))}
+              <circle cx="207" cy="102" r="5" fill="#020617" stroke="#64748b" strokeWidth="1.5" />
               <text x="274" y="106" textAnchor="middle" fill="#7dd3fc" fontSize="14" fontWeight="bold" fontFamily="monospace">
                 {gateType}
               </text>
@@ -466,7 +503,10 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
                   <line x1="270" y1="112" x2={jockeyX} y2="146" stroke="#94a3b8" strokeDasharray="3 2" strokeWidth="1.4" />
 
                   <circle cx="270" cy="80" r="30" fill="#0f172a" stroke={isNull ? '#34d399' : '#38bdf8'} strokeWidth="2" />
-                  <line x1="270" y1="53" x2="270" y2="60" stroke="#94a3b8" strokeWidth="1.5" />
+                  <path d="M 248 69 A 26 26 0 0 1 292 69" fill="none" stroke="#475569" strokeWidth="1.5" />
+                  {[-20, -10, 0, 10, 20].map((tick) => (
+                    <line key={tick} x1={270 + tick} y1="53" x2={270 + tick} y2={tick === 0 ? '61' : '58'} stroke="#94a3b8" strokeWidth={tick === 0 ? '1.6' : '1'} />
+                  ))}
                   <line
                     x1="270"
                     y1="98"
@@ -475,7 +515,7 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
                     stroke={isNull ? '#34d399' : '#f43f5e'}
                     strokeWidth="2.6"
                   />
-                  <circle cx="270" cy="98" r="3" fill="#e2e8f0" />
+                  <circle cx="270" cy="98" r="3.5" fill="#cbd5e1" />
 
                   <text x="270" y="128" textAnchor="middle" fill="#cbd5e1" fontSize="10.5" fontFamily="monospace">
                     {isSi ? `ගැල්වනොමීටරය G · l = ${jockeyCm.toFixed(1)} cm` : `Galvanometer G · l = ${jockeyCm.toFixed(1)} cm`}
@@ -728,6 +768,24 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
           <LabButton variant="emerald" onClick={() => setJockeyCm(res.exactL ?? 50)}>
             {isSi ? `ශූන්‍ය ලක්ෂ්‍යයට (${res.exactL} cm)` : `Snap to Null Point (${res.exactL} cm)`}
           </LabButton>
+        )}
+        {mode === 'potentiometer_emf' && (
+          <>
+            <LabButton
+              size="xs"
+              variant={lockedL1 !== null ? 'active' : 'secondary'}
+              onClick={() => setLockedL1(Number(jockeyCm.toFixed(1)))}
+            >
+              {lockedL1 !== null ? `l₁ = ${lockedL1} cm` : isSi ? 'l₁ (E₁) අගුළුලන්න' : 'Lock l₁ (E₁)'}
+            </LabButton>
+            <LabButton
+              size="xs"
+              variant={lockedL2 !== null ? 'active' : 'secondary'}
+              onClick={() => setLockedL2(Number(jockeyCm.toFixed(1)))}
+            >
+              {lockedL2 !== null ? `l₂ = ${lockedL2} cm` : isSi ? 'l₂ (E₂) අගුළුලන්න' : 'Lock l₂ (E₂)'}
+            </LabButton>
+          </>
         )}
       </div>
     </div>

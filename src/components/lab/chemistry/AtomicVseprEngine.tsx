@@ -90,6 +90,7 @@ export const AtomicVseprEngine: React.FC<SimEngineProps> = ({
   practical,
   onCaptureRow,
   onSetInteraction,
+  resetSignal,
 }) => {
   const { t, lang } = useI18n();
   const isSi = lang === 'si';
@@ -112,6 +113,14 @@ export const AtomicVseprEngine: React.FC<SimEngineProps> = ({
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+
+  useEffect(() => {
+    setTubeMode('Maltese Cross');
+    setFieldPol(1);
+    setSelectedId('CH4');
+    setShowLonePairs(true);
+    setRunning(true);
+  }, [practical.id, resetSignal]);
 
   const currentSpec = VSEPR_SPECIES.find((s) => s.id === selectedId) || VSEPR_SPECIES[2];
 

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Collapsible, Tabs } from 'radix-ui';
 import {
   ArrowLeft,
   Atom,
@@ -350,101 +351,107 @@ export const LabView: React.FC<LabViewProps> = ({
         {/* Collapsible Reference Sections: Theory, Precautions, Pre/Post-Lab Questions */}
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
           {/* Theory */}
-          <div className="glass-panel min-w-0 rounded-xl">
-            <button
-              type="button"
-              onClick={() => toggleSection('theory')}
-              aria-expanded={openSections.theory}
-              className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-500/5 dark:text-white"
-            >
-              <span className="inline-flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-sky-500" />
-                {t('lab.theoryEquations')}
-              </span>
-              {openSections.theory ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-            </button>
-            {openSections.theory && (
-              <div className="overflow-x-auto border-t border-slate-200/60 px-4 py-3 text-xs leading-relaxed text-slate-700 dark:border-white/10 dark:text-slate-200">
-                <MathText text={activePractical.theoryFormula} />
-              </div>
-            )}
-          </div>
+          <Collapsible.Root
+            open={openSections.theory}
+            onOpenChange={() => toggleSection('theory')}
+            className="glass-panel min-w-0 rounded-xl"
+          >
+            <Collapsible.Trigger asChild>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-500/5 dark:text-white"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-sky-500" />
+                  {t('lab.theoryEquations')}
+                </span>
+                {openSections.theory ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+              </button>
+            </Collapsible.Trigger>
+            <Collapsible.Content className="overflow-x-auto border-t border-slate-200/60 px-4 py-3 text-xs leading-relaxed text-slate-700 dark:border-white/10 dark:text-slate-200">
+              <MathText text={activePractical.theoryFormula} />
+            </Collapsible.Content>
+          </Collapsible.Root>
 
           {/* Apparatus & Precautions */}
-          <div className="glass-panel min-w-0 rounded-xl">
-            <button
-              type="button"
-              onClick={() => toggleSection('precautions')}
-              aria-expanded={openSections.precautions}
-              className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-500/5 dark:text-white"
-            >
-              <span className="inline-flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 text-amber-500" />
-                {t('lab.precautions')}
-              </span>
-              {openSections.precautions ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-            </button>
-            {openSections.precautions && (
-              <div className="space-y-2 border-t border-slate-200/60 px-4 py-3 text-xs text-slate-700 dark:border-white/10 dark:text-slate-300">
-                <div>
-                  <span className="font-semibold text-slate-900 dark:text-white">{t('lab.apparatus')}: </span>
-                  {activePractical.apparatus.join(' · ')}
-                </div>
-                <ul className="list-disc space-y-1 pl-4">
-                  {activePractical.precautions.map((p, idx) => (
-                    <li key={idx}>{p}</li>
-                  ))}
-                </ul>
+          <Collapsible.Root
+            open={openSections.precautions}
+            onOpenChange={() => toggleSection('precautions')}
+            className="glass-panel min-w-0 rounded-xl"
+          >
+            <Collapsible.Trigger asChild>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-500/5 dark:text-white"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 text-amber-500" />
+                  {t('lab.precautions')}
+                </span>
+                {openSections.precautions ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+              </button>
+            </Collapsible.Trigger>
+            <Collapsible.Content className="space-y-2 border-t border-slate-200/60 px-4 py-3 text-xs text-slate-700 dark:border-white/10 dark:text-slate-300">
+              <div>
+                <span className="font-semibold text-slate-900 dark:text-white">{t('lab.apparatus')}: </span>
+                {activePractical.apparatus.join(' · ')}
               </div>
-            )}
-          </div>
+              <ul className="list-disc space-y-1 pl-4">
+                {activePractical.precautions.map((p, idx) => (
+                  <li key={idx}>{p}</li>
+                ))}
+              </ul>
+            </Collapsible.Content>
+          </Collapsible.Root>
 
           {/* Pre-Lab & Post-Lab Questions */}
-          <div className="glass-panel min-w-0 rounded-xl">
-            <button
-              type="button"
-              onClick={() => toggleSection('questions')}
-              aria-expanded={openSections.questions}
-              className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-500/5 dark:text-white"
-            >
-              <span className="inline-flex items-center gap-2">
-                <ClipboardCheck className="h-4 w-4 text-emerald-500" />
-                {t('lab.prePostQuestions')} ({allQuestions.length})
-              </span>
-              {openSections.questions ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-            </button>
-            {openSections.questions && (
-              <div className="space-y-2.5 border-t border-slate-200/60 px-4 py-3 text-xs dark:border-white/10">
-                {allQuestions.map((item) => {
-                  const shown = Boolean(revealedAnswers[item.id]);
-                  return (
-                    <div key={item.id} className="glass-subtle rounded-lg p-2.5">
-                      <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                        {item.kind}
-                      </div>
-                      <div className="mt-0.5 overflow-x-auto font-medium text-slate-900 dark:text-white">
-                        <MathText text={item.q} />
-                      </div>
-                      {shown && (
-                        <div className="mt-1.5 overflow-x-auto rounded bg-emerald-500/10 px-2 py-1 text-emerald-800 dark:text-emerald-200">
-                          <MathText text={item.a} />
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setRevealedAnswers((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
-                        }
-                        className="mt-1.5 font-medium text-sky-600 hover:underline dark:text-sky-400"
-                      >
-                        {shown ? t('lab.hideAnswer') : t('lab.showAnswer')}
-                      </button>
+          <Collapsible.Root
+            open={openSections.questions}
+            onOpenChange={() => toggleSection('questions')}
+            className="glass-panel min-w-0 rounded-xl"
+          >
+            <Collapsible.Trigger asChild>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-500/5 dark:text-white"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <ClipboardCheck className="h-4 w-4 text-emerald-500" />
+                  {t('lab.prePostQuestions')} ({allQuestions.length})
+                </span>
+                {openSections.questions ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+              </button>
+            </Collapsible.Trigger>
+            <Collapsible.Content className="space-y-2.5 border-t border-slate-200/60 px-4 py-3 text-xs dark:border-white/10">
+              {allQuestions.map((item) => {
+                const shown = Boolean(revealedAnswers[item.id]);
+                return (
+                  <div key={item.id} className="glass-subtle rounded-lg p-2.5">
+                    <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                      {item.kind}
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                    <div className="mt-0.5 overflow-x-auto font-medium text-slate-900 dark:text-white">
+                      <MathText text={item.q} />
+                    </div>
+                    {shown && (
+                      <div className="mt-1.5 overflow-x-auto rounded bg-emerald-500/10 px-2 py-1 text-emerald-800 dark:text-emerald-200">
+                        <MathText text={item.a} />
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRevealedAnswers((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
+                      }
+                      className="mt-1.5 font-medium text-sky-600 hover:underline dark:text-sky-400"
+                    >
+                      {shown ? t('lab.hideAnswer') : t('lab.showAnswer')}
+                    </button>
+                  </div>
+                );
+              })}
+            </Collapsible.Content>
+          </Collapsible.Root>
         </div>
       </div>
     );
@@ -479,32 +486,24 @@ export const LabView: React.FC<LabViewProps> = ({
 
       {/* Subject Switcher, Unit Filter & Search */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="glass-panel inline-flex rounded-xl p-1">
-          <button
-            type="button"
-            onClick={() => handleSubjectSwitch('physics')}
-            className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              subject === 'physics'
-                ? 'accent-btn shadow-sm'
-                : 'text-slate-600 hover:bg-slate-500/10 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-            }`}
-          >
-            <Atom className="h-3.5 w-3.5" />
-            {t('lab.physicsTab')}
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSubjectSwitch('chemistry')}
-            className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              subject === 'chemistry'
-                ? 'accent-btn shadow-sm'
-                : 'text-slate-600 hover:bg-slate-500/10 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-            }`}
-          >
-            <FlaskConical className="h-3.5 w-3.5" />
-            {t('lab.chemistryTab')}
-          </button>
-        </div>
+        <Tabs.Root value={subject} onValueChange={(v) => handleSubjectSwitch(v as LabSubject)}>
+          <Tabs.List className="glass-panel inline-flex rounded-xl p-1">
+            <Tabs.Trigger
+              value="physics"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-500/10 hover:text-slate-900 data-[state=active]:accent-btn data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
+            >
+              <Atom className="h-3.5 w-3.5" />
+              {t('lab.physicsTab')}
+            </Tabs.Trigger>
+            <Tabs.Trigger
+              value="chemistry"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-500/10 hover:text-slate-900 data-[state=active]:accent-btn data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
+            >
+              <FlaskConical className="h-3.5 w-3.5" />
+              {t('lab.chemistryTab')}
+            </Tabs.Trigger>
+          </Tabs.List>
+        </Tabs.Root>
 
         <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
           <AppSelect

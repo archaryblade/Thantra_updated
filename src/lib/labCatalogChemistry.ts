@@ -1427,12 +1427,12 @@ export const CHEMISTRY_PRACTICALS: LabPractical[] = [
     unitTitle: 'Solubility Equilibrium',
     title: 'Determination of K_sp of Ca(OH)2 & Effects of Common Ion, pH & T',
     titleSi: 'Ca(OH)2 හි ද්‍රාව්‍යතා ගුණිතය (K_sp) සෙවීම',
-    aim: 'Titrate filtered saturated Ca(OH)2 solutions against standardized 0.10 M HCl to find [OH-], K_sp, and shifts caused by Ca2+/OH- common ions, HNO3, and temperature.',
-    apparatus: ['Saturated Ca(OH)2 (25 °C, 60 °C, +CaCl2)', 'Filter paper & dry funnel', '0.10 M HCl in burette', 'Phenolphthalein'],
+    aim: 'Titrate filtered saturated Ca(OH)2 solutions against standardized 0.05 M HCl to find [OH-], K_sp, and shifts caused by Ca2+/OH- common ions, HNO3, and temperature.',
+    apparatus: ['Saturated Ca(OH)2 (25 °C, 60 °C, +CaCl2)', 'Filter paper & dry funnel', '0.05 M HCl in burette', 'Phenolphthalein'],
     theoryFormula: '$$\\text{Ca(OH)}_2(s) \\rightleftharpoons \\text{Ca}^{2+}(aq) + 2\\text{OH}^-(aq), \\qquad K_{sp} = [\\text{Ca}^{2+}][\\text{OH}^-]^2 = \\frac{1}{2}[\\text{OH}^-]^3$$',
     steps: [
       { title: 'Select Saturated Condition', instruction: 'Switch between Pure 25 °C, Pure 60 °C (retrograde!), or Common Ion (+CaCl2).', highlightControl: 'condition' },
-      { title: 'Titrate Filtered Clear Solution With 0.10 M HCl', instruction: 'Run HCl until phenolphthalein turns pink → colourless.', highlightControl: 'stopcock' },
+      { title: 'Titrate Filtered Clear Solution With 0.05 M HCl', instruction: 'Run HCl until phenolphthalein turns pink → colourless.', highlightControl: 'stopcock' },
       { title: 'Compute [OH-], s, and K_sp', instruction: 'Compare 25 °C K_sp ≈ 5.5 × 10^-6 against common-ion suppression and exothermic cooling.', highlightControl: 'record' },
     ],
     precautions: [

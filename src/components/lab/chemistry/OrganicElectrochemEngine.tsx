@@ -3,6 +3,8 @@ import { ArrowLeftRight, Plus } from 'lucide-react';
 import type { SimEngineProps } from '../physics/types.ts';
 import { useI18n } from '../../../hooks/useI18n.ts';
 import { useLabRaf } from '../useLabRaf.ts';
+import { LabViewportTabs } from '../LabViewportTabs.tsx';
+import { SmilesStructure } from './SmilesStructure.tsx';
 import {
   LabButton,
   LabCanvasHeader,
@@ -17,47 +19,48 @@ interface OrgCase {
   reagent: string;
   result: string;
   hex: string;
+  smiles?: string;
   ppt?: string;
   effervescence?: boolean;
 }
 
 const ORG_CASES: Record<string, OrgCase[]> = {
   alkene_alkyne: [
-    { substrate: 'Ethene (C₂H₄)', reagent: 'Br₂ water', result: 'Red-brown decolourizes rapidly (electrophilic addition)', hex: '#e2e8f0' },
-    { substrate: 'Ethyne (C₂H₂)', reagent: 'Ammoniacal AgNO₃', result: 'Grey-white Ag₂C₂ acetylide precipitate formed', hex: '#cbd5e1', ppt: '#f8fafc' },
-    { substrate: 'Cyclohexane', reagent: 'Br₂ water (dark)', result: 'No decolourization — orange-brown top layer remains', hex: '#ea580c' },
+    { substrate: 'Ethene (C₂H₄)', reagent: 'Br₂ water', result: 'Red-brown decolourizes rapidly (electrophilic addition)', hex: '#e2e8f0', smiles: 'C=C' },
+    { substrate: 'Ethyne (C₂H₂)', reagent: 'Ammoniacal AgNO₃', result: 'Grey-white Ag₂C₂ acetylide precipitate formed', hex: '#cbd5e1', ppt: '#f8fafc', smiles: 'C#C' },
+    { substrate: 'Cyclohexane', reagent: 'Br₂ water (dark)', result: 'No decolourization — orange-brown top layer remains', hex: '#ea580c', smiles: 'C1CCCCC1' },
   ],
   alcohols: [
-    { substrate: 'Ethanol (1°)', reagent: 'Acidified K₂Cr₂O₇ + warm', result: 'Orange turns emerald green Cr³⁺ (oxidized)', hex: '#15803d' },
-    { substrate: 'Ethanol', reagent: 'Clean Na piece', result: 'Brisk H₂ effervescence leaving ethoxide solution', hex: '#e2e8f0', effervescence: true },
-    { substrate: 'Propan-2-ol (2°)', reagent: 'I₂ + NaOH (Iodoform)', result: 'Pale yellow CHI₃ antiseptic crystals precipitate', hex: '#fef08a', ppt: '#facc15' },
+    { substrate: 'Ethanol (1°)', reagent: 'Acidified K₂Cr₂O₇ + warm', result: 'Orange turns emerald green Cr³⁺ (oxidized)', hex: '#15803d', smiles: 'CCO' },
+    { substrate: 'Ethanol', reagent: 'Clean Na piece', result: 'Brisk H₂ effervescence leaving ethoxide solution', hex: '#e2e8f0', effervescence: true, smiles: 'CCO' },
+    { substrate: 'Propan-2-ol (2°)', reagent: 'I₂ + NaOH (Iodoform)', result: 'Pale yellow CHI₃ antiseptic crystals precipitate', hex: '#fef08a', ppt: '#facc15', smiles: 'CC(O)C' },
   ],
   phenol: [
-    { substrate: 'Phenol', reagent: 'Neutral FeCl₃(aq)', result: 'Intense deep violet-purple phenoxide complex', hex: '#6d28d9' },
-    { substrate: 'Phenol', reagent: 'Br₂ water', result: 'Decolourizes + dense white 2,4,6-tribromophenol ppt', hex: '#f8fafc', ppt: '#ffffff' },
-    { substrate: 'Phenol', reagent: 'Na₂CO₃(aq)', result: 'No CO₂ effervescence (weaker acid than H₂CO₃)', hex: '#e2e8f0' },
+    { substrate: 'Phenol', reagent: 'Neutral FeCl₃(aq)', result: 'Intense deep violet-purple phenoxide complex', hex: '#6d28d9', smiles: 'Oc1ccccc1' },
+    { substrate: 'Phenol', reagent: 'Br₂ water', result: 'Decolourizes + dense white 2,4,6-tribromophenol ppt', hex: '#f8fafc', ppt: '#ffffff', smiles: 'Oc1ccccc1' },
+    { substrate: 'Phenol', reagent: 'Na₂CO₃(aq)', result: 'No CO₂ effervescence (weaker acid than H₂CO₃)', hex: '#e2e8f0', smiles: 'Oc1ccccc1' },
   ],
   carbonyls: [
-    { substrate: 'Ethanal (Aldehyde)', reagent: '2,4-DNP', result: 'Bright orange-yellow hydrazone crystalline ppt', hex: '#f97316', ppt: '#fb923c' },
-    { substrate: 'Ethanal (Aldehyde)', reagent: 'Tollens’ [Ag(NH₃)₂]⁺', result: 'Reflective metallic silver mirror coats tube wall', hex: '#cbd5e1' },
-    { substrate: 'Propanone (Ketone)', reagent: 'Fehling’s A+B', result: 'Remains deep blue (no Cu₂O brick-red ppt)', hex: '#1d4ed8' },
+    { substrate: 'Ethanal (Aldehyde)', reagent: '2,4-DNP', result: 'Bright orange-yellow hydrazone crystalline ppt', hex: '#f97316', ppt: '#fb923c', smiles: 'CC=O' },
+    { substrate: 'Ethanal (Aldehyde)', reagent: 'Tollens’ [Ag(NH₃)₂]⁺', result: 'Reflective metallic silver mirror coats tube wall', hex: '#cbd5e1', smiles: 'CC=O' },
+    { substrate: 'Propanone (Ketone)', reagent: 'Fehling’s A+B', result: 'Remains deep blue (no Cu₂O brick-red ppt)', hex: '#1d4ed8', smiles: 'CC(=O)C' },
   ],
   carboxylic_acids: [
-    { substrate: 'Ethanoic Acid', reagent: 'Na₂CO₃ / NaHCO₃', result: 'Brisk CO₂ effervescence turning limewater milky', hex: '#e2e8f0', effervescence: true },
-    { substrate: 'Ethanoic Acid', reagent: 'Ethanol + conc. H₂SO₄', result: 'Sweet fruity ethyl ethanoate ester odour', hex: '#fef3c7' },
+    { substrate: 'Ethanoic Acid', reagent: 'Na₂CO₃ / NaHCO₃', result: 'Brisk CO₂ effervescence turning limewater milky', hex: '#e2e8f0', effervescence: true, smiles: 'CC(=O)O' },
+    { substrate: 'Ethanoic Acid', reagent: 'Ethanol + conc. H₂SO₄', result: 'Sweet fruity ethyl ethanoate ester odour', hex: '#fef3c7', smiles: 'CC(=O)OCC' },
   ],
   soap_prep: [
-    { substrate: '1. Oil + EtOH + 6M NaOH', reagent: 'Saponification', result: 'Homogeneous viscous pale saponified paste', hex: '#fef3c7' },
-    { substrate: '2. Sat. NaCl (Salting-out)', reagent: 'Common-ion effect', result: 'White soap curds float cleanly above brine', hex: '#f8fafc', ppt: '#ffffff' },
-    { substrate: '3. Hard Water Ca²⁺ test', reagent: 'Lather test', result: 'Curdy scum forms instead of creamy lather', hex: '#cbd5e1', ppt: '#e2e8f0' },
+    { substrate: '1. Oil + EtOH + 6M NaOH', reagent: 'Saponification', result: 'Homogeneous viscous pale saponified paste', hex: '#fef3c7', smiles: 'CCCCCCCCCC(=O)OCC(O)CO' },
+    { substrate: '2. Sat. NaCl (Salting-out)', reagent: 'Common-ion effect', result: 'White soap curds float cleanly above brine', hex: '#f8fafc', ppt: '#ffffff', smiles: 'CCCCCCCCCCCC(=O)[O-]' },
+    { substrate: '3. Hard Water Ca²⁺ test', reagent: 'Lather test', result: 'Curdy scum forms instead of creamy lather', hex: '#cbd5e1', ppt: '#e2e8f0', smiles: 'CCCCCCCCCC(=O)[O-]' },
   ],
   steam_distillation: [
-    { substrate: 'Water + Clove / Cinnamon', reagent: 'Steam co-distillation (98.5 °C)', result: 'Milky scented essential oil emulsion distils below 100 °C', hex: '#fef3c7' },
-    { substrate: 'NaCl + Separating Funnel', reagent: 'Salting-out + Drying', result: 'Clear aromatic eugenol / cinnamaldehyde oil layer', hex: '#f59e0b' },
+    { substrate: 'Water + Clove / Cinnamon', reagent: 'Steam co-distillation (98.5 °C)', result: 'Milky scented essential oil emulsion distils below 100 °C', hex: '#fef3c7', smiles: 'COc1cc(CC=C)ccc1O' },
+    { substrate: 'NaCl + Separating Funnel', reagent: 'Salting-out + Drying', result: 'Clear aromatic eugenol / cinnamaldehyde oil layer', hex: '#f59e0b', smiles: 'O=C/C=C/c1ccccc1' },
   ],
   biodiesel: [
-    { substrate: 'Oil + CH₃O⁻Na⁺ (55 °C)', reagent: 'Transesterification', result: 'Triglyceride breaks into FAME esters + glycerol', hex: '#d97706' },
-    { substrate: 'Settling Funnel', reagent: 'Phase Separation', result: 'Upper golden biodiesel floats over dense bottom glycerol', hex: '#facc15', ppt: '#78350f' },
+    { substrate: 'Oil + CH₃O⁻Na⁺ (55 °C)', reagent: 'Transesterification', result: 'Triglyceride breaks into FAME esters + glycerol', hex: '#d97706', smiles: 'COC(=O)CCCCCCCCCCC' },
+    { substrate: 'Settling Funnel', reagent: 'Phase Separation', result: 'Upper golden biodiesel floats over dense bottom glycerol', hex: '#facc15', ppt: '#78350f', smiles: 'OCC(O)CO' },
   ],
 };
 
@@ -81,6 +84,7 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
   practical,
   onCaptureRow,
   onSetInteraction,
+  resetSignal,
 }) => {
   const { t, lang } = useI18n();
   const isSi = lang === 'si';
@@ -88,8 +92,8 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
 
   const [caseIdx, setCaseIdx] = useState(0);
   const [bathTempC, setBathTempC] = useState(3);
-  const [metalIdx, setMetalIdx] = useState(0);
-  const [saltIdx, setSaltIdx] = useState(2);
+  const [metalIdx, setMetalIdx] = useState(1);
+  const [saltIdx, setSaltIdx] = useState(4);
   const [cellActive, setCellActive] = useState(true);
   const [running, setRunning] = useState(true);
   const [animTime, setAnimTime] = useState(0);
@@ -100,18 +104,24 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
   useEffect(() => {
     setCaseIdx(0);
     setBathTempC(3);
-  }, [practical.id]);
+    setMetalIdx(1);
+    setSaltIdx(4);
+    setCellActive(true);
+    setRunning(true);
+    setAnimTime(0);
+  }, [practical.id, resetSignal]);
 
   useLabRaf(running, (dt) => {
     setAnimTime((s) => s + dt);
   });
 
-  const metals = ['Mg', 'Zn', 'Fe', 'Cu', 'Ag'];
-  const e0: Record<string, number> = { Mg: -2.37, Zn: -0.76, Fe: -0.44, Cu: 0.34, Ag: 0.80 };
+  const stripMetals = ['Mg', 'Zn', 'Fe', 'Pb', 'Cu', 'Ag'];
+  const saltIons = ['Na', 'Mg', 'Zn', 'Fe', 'Pb', 'Cu', 'Ag'];
+  const e0: Record<string, number> = { Na: -2.71, Mg: -2.37, Zn: -0.76, Fe: -0.44, Pb: -0.13, Cu: 0.34, Ag: 0.80 };
 
   const dispResult = (() => {
-    const m = metals[metalIdx];
-    const s = metals[saltIdx];
+    const m = stripMetals[metalIdx] || 'Zn';
+    const s = saltIons[saltIdx] || 'Cu';
     if (m === s) return isSi ? 'ශුද්ධ ප්‍රතික්‍රියාවක් නැත (එකම ලෝහය)' : 'No net reaction (same metal/ion)';
     return e0[m] < e0[s]
       ? `${m} displaces ${s}ⁿ⁺ (ΔE° = +${(e0[s] - e0[m]).toFixed(2)} V)`
@@ -121,6 +131,7 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
   })();
 
   const handleCapture = () => {
+    onSetInteraction?.('interacted', true);
     if (mode === 'aniline_azo') {
       onCaptureRow({
         temp: `${bathTempC} °C`,
@@ -128,7 +139,9 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
         result: bathTempC <= 5 ? 'Bright scarlet-red azo dye precipitate' : 'Vigorous N₂ gas bubbles & dark tar (diazonium decomposed!)',
       });
     } else if (mode === 'electrochem_series') {
-      onCaptureRow({ metal: metals[metalIdx], salt: `${metals[saltIdx]} salt`, result: dispResult });
+      const m = stripMetals[metalIdx] || 'Zn';
+      const s = saltIons[saltIdx] || 'Cu';
+      onCaptureRow({ metal: m, salt: `${s}ⁿ⁺ salt`, result: dispResult });
     } else if (mode === 'ag_agcl_electrode') {
       onCaptureRow({ stage: 'Anodized Ag/AgCl in sat. KCl (vs SHE)', emf: cellActive ? 0.197 : 0 });
     } else if (mode === 'steam_distillation') {
@@ -276,8 +289,8 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
   }
 
   if (mode === 'electrochem_series' || mode === 'ag_agcl_electrode') {
-    const m = metals[metalIdx];
-    const s = metals[saltIdx];
+    const m = stripMetals[metalIdx] || 'Zn';
+    const s = saltIons[saltIdx] || 'Cu';
     const reacts = e0[m] < e0[s] && m !== s;
     const cellExamples: LabExamplePreset[] =
       mode === 'electrochem_series'
@@ -286,30 +299,40 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
               id: 'daniell',
               label: 'Zn | Cu²⁺ Daniell (1.10 V)',
               labelSi: 'Zn | Cu²⁺ ඩැනියෙල් කෝෂය (1.10 V)',
-              active: metalIdx === 1 && saltIdx === 3,
+              active: m === 'Zn' && s === 'Cu',
               onSelect: () => {
                 setMetalIdx(1);
-                setSaltIdx(3);
+                setSaltIdx(5);
               },
             },
             {
               id: 'mg_ag',
               label: 'Mg | Ag⁺ High EMF (3.17 V)',
               labelSi: 'Mg | Ag⁺ ඉහළ EMF (3.17 V)',
-              active: metalIdx === 0 && saltIdx === 4,
+              active: m === 'Mg' && s === 'Ag',
               onSelect: () => {
                 setMetalIdx(0);
-                setSaltIdx(4);
+                setSaltIdx(6);
+              },
+            },
+            {
+              id: 'pb_cu',
+              label: 'Pb | Cu²⁺ (+0.47 V)',
+              labelSi: 'Pb | Cu²⁺ (+0.47 V)',
+              active: m === 'Pb' && s === 'Cu',
+              onSelect: () => {
+                setMetalIdx(3);
+                setSaltIdx(5);
               },
             },
             {
               id: 'noreact',
               label: 'Cu | Fe²⁺ (No Reaction)',
               labelSi: 'Cu | Fe²⁺ (ප්‍රතික්‍රියාවක් නැත)',
-              active: metalIdx === 3 && saltIdx === 2,
+              active: m === 'Cu' && s === 'Fe',
               onSelect: () => {
-                setMetalIdx(3);
-                setSaltIdx(2);
+                setMetalIdx(4);
+                setSaltIdx(3);
               },
             },
           ]
@@ -320,6 +343,16 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
 
     return (
       <div className="space-y-4">
+        <LabViewportTabs
+          preset="electrochem_3d"
+          accentColor={mode === 'electrochem_series' ? (reacts ? 0x38bdf8 : 0x64748b) : 0x0284c7}
+          secondaryColor={mode === 'electrochem_series' ? 0x10b981 : 0x34d399}
+          caption3d={
+            mode === 'electrochem_series'
+              ? dispResult
+              : `E(Ag|AgCl|sat. KCl) = ${cellActive ? '+0.197 V' : '0.000 V'} vs SHE`
+          }
+        >
         <div className="rounded-xl border border-slate-200/80 bg-slate-950 p-4 text-slate-100 dark:border-white/10">
           <LabCanvasHeader
             title={
@@ -337,13 +370,22 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
           />
 
           <svg viewBox="0 0 540 195" fill="currentColor" className="h-auto w-full select-none">
-            <rect x="120" y="64" width="94" height="94" rx="6" fill="#0284c7" fillOpacity="0.28" stroke="#cbd5e1" strokeWidth="2" />
+            <defs>
+              <linearGradient id="elecCellGlass" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#1e293b" stopOpacity="0.65" />
+                <stop offset="35%" stopColor="#94a3b8" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="#0f172a" stopOpacity="0.7" />
+              </linearGradient>
+            </defs>
+            <rect x="120" y="64" width="94" height="94" rx="6" fill="url(#elecCellGlass)" stroke="#cbd5e1" strokeWidth="2" />
+            <rect x="122" y="88" width="90" height="68" rx="4" fill="#0284c7" fillOpacity="0.3" />
             <rect x="142" y="42" width="16" height="98" rx="2" fill={reacts ? '#f59e0b' : '#94a3b8'} />
             <text x="167" y="174" textAnchor="middle" fill="#cbd5e1" fontSize="10" fontFamily="monospace">
               {mode === 'electrochem_series' ? `${m}(s) | ${m}ⁿ⁺` : 'Ag / AgCl (sat. KCl)'}
             </text>
 
-            <rect x="326" y="64" width="94" height="94" rx="6" fill="#10b981" fillOpacity="0.24" stroke="#cbd5e1" strokeWidth="2" />
+            <rect x="326" y="64" width="94" height="94" rx="6" fill="url(#elecCellGlass)" stroke="#cbd5e1" strokeWidth="2" />
+            <rect x="328" y="88" width="90" height="68" rx="4" fill="#10b981" fillOpacity="0.26" />
             <rect x="382" y="42" width="16" height="98" rx="2" fill="#cbd5e1" />
             <text x="373" y="174" textAnchor="middle" fill="#cbd5e1" fontSize="10" fontFamily="monospace">
               {mode === 'electrochem_series' ? `${s}(s) | ${s}ⁿ⁺` : 'Pt | H₂(1 atm) SHE'}
@@ -367,13 +409,14 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
               ))}
           </svg>
         </div>
+        </LabViewportTabs>
 
         <LabExampleBar examples={cellExamples} />
 
         {mode === 'electrochem_series' ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="glass-subtle flex flex-wrap gap-1.5 rounded-xl p-2.5">
-              {metals.map((mName, i) => (
+              {stripMetals.map((mName, i) => (
                 <LabChip
                   key={mName}
                   selected={metalIdx === i}
@@ -388,7 +431,7 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
               ))}
             </div>
             <div className="glass-subtle flex flex-wrap gap-1.5 rounded-xl p-2.5">
-              {metals.map((mName, i) => (
+              {saltIons.map((mName, i) => (
                 <LabChip
                   key={mName}
                   selected={saltIdx === i}
@@ -424,8 +467,12 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
           {mode === 'electrochem_series' && (
             <LabButton
               onClick={() => {
-                setMetalIdx(saltIdx);
-                setSaltIdx(metalIdx);
+                const nextSalt = saltIons.indexOf(m);
+                const nextMetal = stripMetals.indexOf(s);
+                if (nextSalt >= 0 && nextMetal >= 0) {
+                  setMetalIdx(nextMetal);
+                  setSaltIdx(nextSalt);
+                }
               }}
             >
               <ArrowLeftRight className="h-3.5 w-3.5" />
@@ -439,17 +486,13 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
 
   const list = ORG_CASES[mode] || ORG_CASES.alkene_alkyne;
   const item = list[caseIdx % list.length];
-  const obsLines = wrapLines(item.result, 38);
-  const orgExamples: LabExamplePreset[] = useMemo(
-    () =>
-      list.map((c, idx) => ({
-        id: c.substrate,
-        label: `${c.substrate} + ${c.reagent}`,
-        active: caseIdx === idx,
-        onSelect: () => setCaseIdx(idx),
-      })),
-    [list, caseIdx],
-  );
+  const obsLines = wrapLines(item.result, 36);
+  const orgExamples: LabExamplePreset[] = list.map((c, idx) => ({
+    id: c.substrate,
+    label: `${c.substrate} + ${c.reagent}`,
+    active: caseIdx === idx,
+    onSelect: () => setCaseIdx(idx),
+  }));
 
   return (
     <div className="space-y-4">
@@ -460,35 +503,54 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
           running={running}
           onToggleRun={() => setRunning((r) => !r)}
         />
-        <svg viewBox="0 0 540 185" fill="currentColor" className="h-auto w-full select-none">
-          <rect x="88" y="32" width="48" height="122" rx="22" fill="#0f172a" stroke="#cbd5e1" strokeWidth="2" />
-          <rect x="90" y="78" width="44" height="74" rx="19" fill={item.hex} fillOpacity="0.76" />
-          {item.ppt && (
-            <>
-              <ellipse cx="112" cy="144" rx="17" ry="6" fill={item.ppt} />
-              {[0, 1, 2].map((idx) => (
-                <circle key={idx} cx={102 + idx * 10} cy={112 + ((animTime * 18 + idx * 12) % 30)} r="1.8" fill={item.ppt} fillOpacity="0.7" />
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12 items-center">
+          <svg viewBox="0 0 420 185" fill="currentColor" className="h-auto w-full select-none md:col-span-8">
+            <defs>
+              <linearGradient id="orgTubeGlass" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#1e293b" stopOpacity="0.7" />
+                <stop offset="35%" stopColor="#94a3b8" stopOpacity="0.2" />
+                <stop offset="100%" stopColor="#0f172a" stopOpacity="0.75" />
+              </linearGradient>
+            </defs>
+            <rect x="34" y="28" width="48" height="126" rx="22" fill="url(#orgTubeGlass)" stroke="#cbd5e1" strokeWidth="2" />
+            <rect x="36" y="76" width="44" height="76" rx="19" fill={item.hex} fillOpacity="0.78" />
+            <path d="M 38 76 Q 58 81 78 76" fill="none" stroke="#e2e8f0" strokeWidth="1.5" strokeOpacity="0.7" />
+            {item.ppt && (
+              <>
+                <ellipse cx="58" cy="144" rx="17" ry="6" fill={item.ppt} />
+                {[0, 1, 2].map((idx) => (
+                  <circle key={idx} cx={48 + idx * 10} cy={112 + ((animTime * 18 + idx * 12) % 30)} r="1.8" fill={item.ppt} fillOpacity="0.7" />
+                ))}
+              </>
+            )}
+            {item.effervescence &&
+              [0, 1, 2].map((idx) => (
+                <circle key={idx} cx={48 + idx * 9 + Math.sin(animTime * 6 + idx) * 2} cy={142 - ((animTime * 46 + idx * 18) % 60)} r="2.2" fill="#f8fafc" fillOpacity="0.82" />
               ))}
-            </>
-          )}
-          {item.effervescence &&
-            [0, 1, 2].map((idx) => (
-              <circle key={idx} cx={102 + idx * 9 + Math.sin(animTime * 6 + idx) * 2} cy={142 - ((animTime * 46 + idx * 18) % 60)} r="2.2" fill="#f8fafc" fillOpacity="0.82" />
-            ))}
 
-          <rect x="168" y="34" width="340" height="118" rx="8" fill="#0f172a" stroke="#334155" strokeWidth="1.5" />
-          <text x="186" y="58" fill="#7dd3fc" fontSize="12" fontWeight="bold" fontFamily="monospace">
-            {item.substrate}
-          </text>
-          <text x="186" y="78" fill="#fcd34d" fontSize="11" fontFamily="monospace">
-            {item.reagent}
-          </text>
-          {obsLines.map((line, idx) => (
-            <text key={idx} x="186" y={102 + idx * 17} fill="#6ee7b7" fontSize="11" fontFamily="sans-serif">
-              {line}
+            <rect x="102" y="30" width="308" height="122" rx="8" fill="#0f172a" stroke="#334155" strokeWidth="1.5" />
+            <text x="118" y="54" fill="#7dd3fc" fontSize="12" fontWeight="bold" fontFamily="monospace">
+              {item.substrate}
             </text>
-          ))}
-        </svg>
+            <text x="118" y="74" fill="#fcd34d" fontSize="11" fontFamily="monospace">
+              {item.reagent}
+            </text>
+            {obsLines.map((line, idx) => (
+              <text key={idx} x="118" y={98 + idx * 17} fill="#6ee7b7" fontSize="11" fontFamily="sans-serif">
+                {line}
+              </text>
+            ))}
+          </svg>
+
+          {item.smiles && (
+            <div className="flex flex-col items-center justify-center rounded-lg border border-slate-800 bg-slate-900/75 p-2.5 md:col-span-4">
+              <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                {isSi ? 'අණුක ව්‍යුහය' : '2D Skeletal Formula'}
+              </div>
+              <SmilesStructure smiles={item.smiles} label={item.substrate} width={145} height={95} />
+            </div>
+          )}
+        </div>
       </div>
 
       <LabExampleBar examples={orgExamples} />

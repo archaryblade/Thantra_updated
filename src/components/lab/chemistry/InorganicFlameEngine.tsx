@@ -24,6 +24,7 @@ const FLAME_IONS: FlameSpec[] = [
   { ion: 'Li⁺', flame: 'Crimson Red', flameSi: 'තද රතු (ක්‍රිම්සන්)', cobalt: 'Purple-Red', hex: '#e11d48', cobaltHex: '#a855f7' },
   { ion: 'Na⁺', flame: 'Golden Yellow', flameSi: 'රන්වන් කහ', cobalt: 'Invisible (Absorbed)', hex: '#facc15', cobaltHex: '#1e3a8a' },
   { ion: 'K⁺', flame: 'Lilac / Pale Violet', flameSi: 'ලිලැක් / ලා දම්', cobalt: 'Deep Crimson-Purple', hex: '#c084fc', cobaltHex: '#9333ea' },
+  { ion: 'Mg²⁺', flame: 'No characteristic colour', flameSi: 'විශේෂිත දැල්ල වර්ණයක් නැත', cobalt: 'None', hex: '#64748b', cobaltHex: '#1e293b' },
   { ion: 'Ca²⁺', flame: 'Brick Red', flameSi: 'ගඩොල් රතු', cobalt: 'Light Greenish', hex: '#ea580c', cobaltHex: '#65a30d' },
   { ion: 'Sr²⁺', flame: 'Crimson Red', flameSi: 'තද රතු', cobalt: 'Purple', hex: '#dc2626', cobaltHex: '#7e22ce' },
   { ion: 'Ba²⁺', flame: 'Apple Green', flameSi: 'ඇපල් කොළ', cobalt: 'Bluish Green', hex: '#84cc16', cobaltHex: '#0d9488' },
@@ -49,8 +50,10 @@ const QUAL_SETS: Record<string, TubeReaction[]> = {
   anions: [
     { key: 'CO3', sample: 'CO₃²⁻', reagent: 'Dil. HCl + Limewater', result: 'Brisk effervescence; CO₂ turns limewater milky', liquidHex: '#cbd5e1', pptHex: '#f8fafc', effervescence: true },
     { key: 'SO3', sample: 'SO₃²⁻', reagent: 'Dil. HCl + K₂Cr₂O₇ paper', result: 'Choking SO₂ turns orange acidified dichromate green', liquidHex: '#16a34a', effervescence: true },
+    { key: 'S2O3', sample: 'S₂O₃²⁻', reagent: 'Dil. HCl', result: 'Pale yellow colloidal S precipitate settles + choking SO₂ gas', liquidHex: '#fef08a', pptHex: '#facc15', effervescence: true },
     { key: 'S2', sample: 'S²⁻', reagent: 'Dil. HCl + Pb(OAc)₂ paper', result: 'Rotten-egg H₂S turns lead acetate strip shiny black', liquidHex: '#1e293b', pptHex: '#0f172a', effervescence: true },
     { key: 'SO4', sample: 'SO₄²⁻', reagent: 'BaCl₂ + dil. HCl', result: 'Dense white BaSO₄ precipitate insoluble in HCl', liquidHex: '#94a3b8', pptHex: '#ffffff' },
+    { key: 'NO2', sample: 'NO₂⁻', reagent: 'Dil. HCl / Starch-KI', result: 'Brown NO₂ gas immediately + deep blue colour with starch-KI', liquidHex: '#92400e', effervescence: true },
     { key: 'NO3', sample: 'NO₃⁻', reagent: 'Brown Ring (FeSO₄ + conc. H₂SO₄)', result: 'Distinct brown [Fe(H₂O)₅NO]²⁺ ring at junction', liquidHex: '#b45309', brownRing: true },
   ],
   nitrogen_air: [
@@ -82,6 +85,7 @@ const QUAL_SETS: Record<string, TubeReaction[]> = {
     { key: 'Co2', sample: '[Co(H₂O)₆]²⁺', reagent: 'd⁷ Complex', result: 'Rose pink', liquidHex: '#f43f5e' },
     { key: 'Ni2', sample: '[Ni(H₂O)₆]²⁺', reagent: 'd⁸ Complex', result: 'Emerald green', liquidHex: '#10b981' },
     { key: 'Cu2', sample: '[Cu(H₂O)₆]²⁺', reagent: 'd⁹ Complex', result: 'Sky blue', liquidHex: '#0ea5e9' },
+    { key: 'Zn2', sample: '[Zn(H₂O)₆]²⁺', reagent: 'd¹⁰ Complex', result: 'Colourless (full 3d¹⁰ subshell)', liquidHex: '#e2e8f0' },
   ],
   d_block_complexes: [
     { key: 'cu_nh3', sample: 'Cu²⁺', reagent: 'Excess NH₄OH', result: 'Deep royal-blue [Cu(NH₃)₄(H₂O)₂]²⁺ complex', liquidHex: '#1d4ed8' },
@@ -96,6 +100,7 @@ const QUAL_SETS: Record<string, TubeReaction[]> = {
     { key: 'mn2', sample: '+2 (Mn²⁺)', reagent: 'Acidified H₂SO₄ + SO₃²⁻', result: 'Almost colourless / very pale pink', liquidHex: '#fce7f3' },
   ],
   d_block_cations: [
+    { key: 'cr3', sample: 'Cr³⁺', reagent: 'Excess NaOH + H₂O₂', result: 'Green [Cr(OH)₄]⁻ oxidizes to bright yellow CrO₄²⁻ solution', liquidHex: '#facc15' },
     { key: 'ni', sample: 'Ni²⁺', reagent: 'DMG + NH₄OH', result: 'Strawberry rose-red [Ni(DMG)₂] precipitate', liquidHex: '#fda4af', pptHex: '#e11d48' },
     { key: 'fe3', sample: 'Fe³⁺', reagent: 'K₄[Fe(CN)₆] / SCN⁻', result: 'Prussian blue ppt or blood-red [Fe(SCN)]²⁺', liquidHex: '#991b1b', pptHex: '#1e3a8a' },
     { key: 'fe2', sample: 'Fe²⁺', reagent: 'K₃[Fe(CN)₆] / OH⁻', result: 'Turnbull’s deep blue / dirty green Fe(OH)₂', liquidHex: '#15803d', pptHex: '#1d4ed8' },
@@ -123,6 +128,7 @@ export const InorganicFlameEngine: React.FC<SimEngineProps> = ({
   practical,
   onCaptureRow,
   onSetInteraction,
+  resetSignal,
 }) => {
   const { t, lang } = useI18n();
   const isSi = lang === 'si';
@@ -141,7 +147,8 @@ export const InorganicFlameEngine: React.FC<SimEngineProps> = ({
     setRxnIdx(0);
     setFlameIdx(0);
     setCobaltGlass(false);
-  }, [practical.id]);
+    setRunning(true);
+  }, [practical.id, resetSignal]);
 
   useLabRaf(running, (dt) => {
     setAnimTime((s) => s + dt);
@@ -196,9 +203,9 @@ export const InorganicFlameEngine: React.FC<SimEngineProps> = ({
         id: 'ba_green',
         label: 'Test Ba²⁺ Apple Green',
         labelSi: 'Ba²⁺ ඇපල් කොළ',
-        active: flameIdx === 5 && !cobaltGlass,
+        active: flameIdx === 6 && !cobaltGlass,
         onSelect: () => {
-          setFlameIdx(5);
+          setFlameIdx(6);
           setCobaltGlass(false);
         },
       },

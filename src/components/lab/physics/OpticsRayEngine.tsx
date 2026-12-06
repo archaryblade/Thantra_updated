@@ -4,6 +4,7 @@ import type { SimEngineProps } from './types.ts';
 import { useI18n } from '../../../hooks/useI18n.ts';
 import { getSvgCoords } from '../svgPointer.ts';
 import { useLabRaf } from '../useLabRaf.ts';
+import { LabViewportTabs } from '../LabViewportTabs.tsx';
 import { solvePrismSnell } from '../../../lib/labSolvers.ts';
 import {
   LabButton,
@@ -31,6 +32,7 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
   practical,
   onCaptureRow,
   onSetInteraction,
+  resetSignal,
 }) => {
   const { t, lang } = useI18n();
   const isSi = lang === 'si';
@@ -53,9 +55,16 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
   runningRef.current = running;
 
   useEffect(() => {
+    setIncDeg(48);
+    setPrismPos('T1');
+    setSpecColor('Sodium D');
+    setObjUcm(25);
+    setEyeShift(0);
+    setSearchPinCm(mode === 'lens_concave' ? 9.4 : 37.5);
     setNGlassOverride(Number(practical.simParams.n || 1.52));
     setFocalOverride(Number(practical.simParams.focalCm || 15));
-  }, [practical.id, practical.simParams]);
+    setRunning(true);
+  }, [practical.id, practical.simParams, mode, resetSignal]);
 
   useLabRaf(running, (dt) => {
     if (runningRef.current) {
@@ -80,7 +89,9 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
       return { cDeg, twoC: Number((2 * cDeg).toFixed(2)), isTir };
     }
     if (mode === 'spectrometer_A') {
-      return { t1: 120.2, t2: 240.2, apex: apexDeg };
+      const t1 = 120.2;
+      const t2 = Number((t1 + 2 * apexDeg).toFixed(1));
+      return { t1, t2, twoA: Number((t2 - t1).toFixed(1)), apex: apexDeg };
     }
     const f = mode === 'lens_convex' ? focalCm : -focalCm;
     const uSign = -objUcm;
@@ -154,19 +165,22 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
         n: nGlass,
       });
     } else if (mode === 'spectrometer_A') {
+      const t1Val = optics.t1 ?? 120.2;
+      const t2Val = optics.t2 ?? Number((t1Val + 2 * apexDeg).toFixed(1));
       onCaptureRow({
         position: prismPos === 'T1' ? 'Reflected T1' : 'Reflected T2',
-        deg: prismPos === 'T1' ? 120.2 : 240.2,
-        angleA: apexDeg,
+        deg: prismPos === 'T1' ? t1Val : t2Val,
+        angleA: Number(((t2Val - t1Val) / 2).toFixed(1)),
       });
     } else if (mode === 'spectrometer_D') {
       onCaptureRow({ color: specColor, D: optics.minD ?? 38.9, n: optics.nEff ?? nGlass });
     } else {
+      const recordedV = Number(searchPinCm.toFixed(1));
       onCaptureRow({
         u: objUcm,
-        v: optics.absV ?? 30,
+        v: recordedV,
         invU: optics.invU ?? 0.04,
-        invV: Number((1 / Math.max(0.1, optics.absV ?? 30)).toFixed(4)),
+        invV: Number((1 / Math.max(0.1, recordedV)).toFixed(4)),
       });
     }
   };
@@ -198,18 +212,20 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
       ];
     }
     if (mode === 'spectrometer_A') {
+      const t1Val = optics.t1 ?? 120.2;
+      const t2Val = optics.t2 ?? Number((t1Val + 2 * apexDeg).toFixed(1));
       return [
         {
           id: 't1',
-          label: 'Left Face T₁ (120.2°)',
-          labelSi: 'වම් පෘෂ්ඨය T₁ (120.2°)',
+          label: `Left Face T₁ (${t1Val}°)`,
+          labelSi: `වම් පෘෂ්ඨය T₁ (${t1Val}°)`,
           active: prismPos === 'T1',
           onSelect: () => setPrismPos('T1'),
         },
         {
           id: 't2',
-          label: 'Right Face T₂ (240.2°)',
-          labelSi: 'දකුණු පෘෂ්ඨය T₂ (240.2°)',
+          label: `Right Face T₂ (${t2Val}°)`,
+          labelSi: `දකුණු පෘෂ්ඨය T₂ (${t2Val}°)`,
           active: prismPos === 'T2',
           onSelect: () => setPrismPos('T2'),
         },
@@ -238,7 +254,7 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
         onSelect: () => setFocalOverride(20),
       },
     ];
-  }, [mode, nGlass, prismPos, focalCm]);
+  }, [mode, nGlass, prismPos, focalCm, optics.t1, optics.t2, apexDeg]);
 
   const rayColor = specColor === 'Violet' ? '#c084fc' : specColor === 'Red' ? '#f87171' : '#facc15';
   const incY1 = clamp(128 - (incDeg - 30) * 1.1, 65, 145);
@@ -261,11 +277,11 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
       : mode === 'critical_angle'
         ? `θ = ${incDeg}° · C = ${optics.cDeg}° (2C = ${optics.twoC}°)`
         : mode === 'spectrometer_A'
-          ? `T₁ = 120.2° · T₂ = 240.2° · 2A = 120.0° · A = 60.0°`
-          : `u = ${objUcm} cm · v = ${optics.absV} cm · Δ = ${optics.parallaxErr} cm`;
+          ? `T₁ = ${optics.t1}° · T₂ = ${optics.t2}° · 2A = ${optics.twoA}° · A = ${apexDeg.toFixed(1)}°`
+          : `u = ${objUcm} cm · pin v = ${searchPinCm.toFixed(1)} cm · Δ = ${optics.parallaxErr} cm`;
 
-  return (
-    <div className="space-y-4">
+  const can3d = mode === 'prism_dev' || mode === 'spectrometer_D' || mode === 'spectrometer_A';
+  const stageNode = (
       <div className="rounded-xl border border-slate-200/80 bg-slate-950 p-4 text-slate-100 dark:border-white/10">
         <LabCanvasHeader
           title={isSi ? 'ජ්‍යාමිතික ප්‍රකාශ විද්‍යා හා කිරණ සටහන' : 'Geometrical Optics & Ray Tracer'}
@@ -287,6 +303,15 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
           onPointerCancel={endDrag}
         >
           <defs>
+            <linearGradient id="optGlassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#bae6fd" stopOpacity="0.48" />
+              <stop offset="45%" stopColor="#0284c7" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#0369a1" stopOpacity="0.42" />
+            </linearGradient>
+            <radialGradient id="optTableGrad" cx="50%" cy="50%" r="55%">
+              <stop offset="0%" stopColor="#1e293b" stopOpacity="0.55" />
+              <stop offset="100%" stopColor="#020617" stopOpacity="0" />
+            </radialGradient>
             <marker id="optArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
               <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#f59e0b" />
             </marker>
@@ -295,9 +320,13 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
             </marker>
           </defs>
 
+          <rect x="0" y="0" width="540" height="210" fill="url(#optTableGrad)" className="pointer-events-none" />
+
           {(mode === 'prism_dev' || mode === 'spectrometer_D' || mode === 'spectrometer_A') && (
             <>
-              <polygon points="270,32 192,164 348,164" fill="#0284c7" fillOpacity="0.24" stroke="#38bdf8" strokeWidth="2" />
+              <circle cx="270" cy="112" r="82" fill="none" stroke="#334155" strokeDasharray="2 6" strokeWidth="1.2" />
+              <polygon points="270,32 192,164 348,164" fill="url(#optGlassGrad)" stroke="#7dd3fc" strokeWidth="2" />
+              <line x1="270" y1="36" x2="210" y2="156" stroke="#e0f2fe" strokeOpacity="0.22" strokeWidth="2.5" />
               <text x="270" y="24" textAnchor="middle" fill="#7dd3fc" fontSize="10" fontFamily="monospace">
                 A = {apexDeg}°
               </text>
@@ -330,11 +359,11 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
                   <text x="270" y="188" textAnchor="middle" fill="#cbd5e1" fontSize="10.5" fontFamily="monospace">
                     {prismPos === 'T1'
                       ? isSi
-                        ? 'T₁ / T₂ ක්ලික් කරන්න · වම් පෘෂ්ඨ පරාවර්තනය: 120.2°'
-                        : 'Click T₁ / T₂ · Left Face Reflection: 120.2°'
+                        ? `T₁ / T₂ ක්ලික් කරන්න · වම් පෘෂ්ඨ පරාවර්තනය: ${optics.t1}°`
+                        : `Click T₁ / T₂ · Left Face Reflection: ${optics.t1}°`
                       : isSi
-                        ? 'T₁ / T₂ ක්ලික් කරන්න · දකුණු පෘෂ්ඨ පරාවර්තනය: 240.2°'
-                        : 'Click T₁ / T₂ · Right Face Reflection: 240.2°'}
+                        ? `T₁ / T₂ ක්ලික් කරන්න · දකුණු පෘෂ්ඨ පරාවර්තනය: ${optics.t2}°`
+                        : `Click T₁ / T₂ · Right Face Reflection: ${optics.t2}°`}
                   </text>
                 </>
               ) : (
@@ -385,7 +414,7 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
 
           {mode === 'critical_angle' && (
             <>
-              <rect x="190" y="45" width="160" height="120" rx="4" fill="#0284c7" fillOpacity="0.22" stroke="#38bdf8" strokeWidth="2" />
+              <rect x="190" y="45" width="160" height="120" rx="4" fill="url(#optGlassGrad)" stroke="#7dd3fc" strokeWidth="2" />
               <rect x="266" y="42" width="8" height="126" fill="#0f172a" stroke="#e2e8f0" strokeDasharray="3 3" strokeWidth="1.2" />
               <line x1="175" y1="105" x2="365" y2="105" stroke="#64748b" strokeDasharray="4 3" strokeWidth="1.2" />
 
@@ -425,11 +454,15 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
 
           {(mode === 'lens_convex' || mode === 'lens_concave') && (
             <>
+              <rect x="24" y="168" width="492" height="10" rx="2" fill="#1e293b" stroke="#475569" strokeWidth="1" />
+              {Array.from({ length: 13 }).map((_, idx) => (
+                <line key={idx} x1={40 + idx * 38} y1="168" x2={40 + idx * 38} y2="174" stroke="#64748b" strokeWidth="1" />
+              ))}
               <line x1="24" y1="108" x2="516" y2="108" stroke="#475569" strokeDasharray="4 3" strokeWidth="1.3" />
               {mode === 'lens_convex' ? (
-                <ellipse cx="270" cy="108" rx="9" ry="62" fill="#0284c7" fillOpacity="0.32" stroke="#38bdf8" strokeWidth="2" />
+                <ellipse cx="270" cy="108" rx="9" ry="62" fill="url(#optGlassGrad)" stroke="#7dd3fc" strokeWidth="2" />
               ) : (
-                <path d="M 258 46 Q 270 108 258 170 L 282 170 Q 270 108 282 46 Z" fill="#0284c7" fillOpacity="0.32" stroke="#38bdf8" strokeWidth="2" />
+                <path d="M 258 46 Q 270 108 258 170 L 282 170 Q 270 108 282 46 Z" fill="url(#optGlassGrad)" stroke="#7dd3fc" strokeWidth="2" />
               )}
               <text x="270" y="34" textAnchor="middle" fill="#7dd3fc" fontSize="10" fontFamily="monospace">
                 {isSi
@@ -510,6 +543,22 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
           )}
         </svg>
       </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      {can3d ? (
+        <LabViewportTabs
+          preset="optics_ray"
+          accentColor={Number.parseInt(rayColor.slice(1), 16) || 0xfacc15}
+          angleDeg={mode === 'spectrometer_A' ? (prismPos === 'T1' ? -30 : 30) : (optics.dDeg ?? 39)}
+          caption3d={readoutText}
+        >
+          {stageNode}
+        </LabViewportTabs>
+      ) : (
+        stageNode
+      )}
 
       <LabExampleBar examples={examples} />
 

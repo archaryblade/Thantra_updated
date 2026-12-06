@@ -54,7 +54,10 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
     setZeroErrorMm(0);
     setZeChecked(false);
     setTrialNo(1);
+    setMicroAxis('Horizontal');
     setMicroStage('x');
+    setSpheroA(40);
+    setFirstPinMm(24.12);
     setBlockIndexMm(1.52);
   }, [practical.id, practical.simParams.defaultValMm, resetSignal]);
 

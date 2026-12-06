@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Droplets, Flame, Plus, RotateCw, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, Droplets, Flame, Plus, RotateCw, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { SimEngineProps } from './types.ts';
 import { useI18n } from '../../../hooks/useI18n.ts';
 import { getSvgCoords } from '../svgPointer.ts';
 import { useLabRaf } from '../useLabRaf.ts';
+import { LabViewportTabs } from '../LabViewportTabs.tsx';
 import { ScaleLoupe } from '../ScaleLoupe.tsx';
 import {
   createSeededRng,
@@ -64,6 +65,7 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
   const [lfBlotted, setLfBlotted] = useState(true);
   const [lfStirred, setLfStirred] = useState(false);
   const [lfMixed, setLfMixed] = useState(false);
+  const [lfJacketOn, setLfJacketOn] = useState(true);
   const [meltProgress, setMeltProgress] = useState(0);
   const [loupeStage, setLoupeStage] = useState<'theta1' | 'theta2'>('theta1');
   const [parallaxLevel, setParallaxLevel] = useState(0);
@@ -77,15 +79,23 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
 
   // Reset local engine state cleanly on practical switch or Reset Bench
   useEffect(() => {
+    setTempC(40);
+    setCoolMin(4);
+    setSteamG(5);
+    setSolidG(120);
+    setEtherC(25);
+    setFlowMlMin(2.5);
     setTrueCOverride(Number(practical.simParams.trueC || 380));
     setDewOverride(Number(practical.simParams.dewC || 22.8));
     setP30Override(Number(practical.simParams.p30Kpa || 101.3));
+    setRunning(true);
     setTrialCount(1);
     setLfTheta1(34.0);
     setLfIceG(18.0);
     setLfBlotted(true);
     setLfStirred(false);
     setLfMixed(false);
+    setLfJacketOn(true);
     setMeltProgress(0);
     setLoupeStage('theta1');
     setParallaxLevel(0);
@@ -93,9 +103,7 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
     setStudentLfStatus('idle');
   }, [practical.id, practical.simParams, resetSignal]);
 
-  // Jacket is active if placed on bench OR user hasn't explicitly interacted with assembly yet in early preview
-  const jacketPlaced = benchState ? benchState.placedIds.includes('jacket') : true;
-  const jacketOn = mode === 'latent_fusion' ? jacketPlaced : true;
+  const jacketOn = mode === 'latent_fusion' ? lfJacketOn : true;
 
   const lfObs = useMemo(() => {
     return simulateLatentFusionWorld(
@@ -128,6 +136,7 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
       iceMixed: lfMixed,
       heatCompensated: lfObs.heatCompensated,
       parallaxOffset: parallaxLevel * 0.25,
+      jacketPlaced: lfJacketOn,
       theta1Read: loupeStage === 'theta1' || lfMixed,
       theta2Read: lfMixed && loupeStage === 'theta2',
     });
@@ -140,6 +149,7 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
     lfBlotted,
     lfStirred,
     lfMixed,
+    lfJacketOn,
     parallaxLevel,
     loupeStage,
   ]);
@@ -562,8 +572,8 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
 
   const stirrerBob = mode === 'latent_fusion' && !lfStirred ? 0 : Math.sin(timeSec * 4) * 9;
 
-  return (
-    <div className="space-y-4">
+  const can3d = mode === 'latent_fusion' || mode === 'mixtures_solid' || mode === 'cooling';
+  const stageNode = (
       <div className="rounded-xl border border-slate-200/80 bg-slate-950 p-4 text-slate-100 dark:border-white/10">
         <LabCanvasHeader
           title={isSi ? 'තාප භෞතික හා වායු නියම උපකරණ' : 'Thermal Physics & Gas Law Apparatus'}
@@ -873,6 +883,22 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
           )}
         </svg>
       </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      {can3d ? (
+        <LabViewportTabs
+          preset="calorimeter_3d"
+          accentColor={currentTemp > 45 ? 0xf97316 : 0x38bdf8}
+          jacketOn={jacketOn}
+          caption3d={readoutText}
+        >
+          {stageNode}
+        </LabViewportTabs>
+      ) : (
+        stageNode
+      )}
 
       <LabExampleBar examples={examples} />
 
@@ -911,7 +937,7 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
             />
           </div>
 
-          {/* Action Toggles: Blot Ice, Mix, Stir */}
+          {/* Action Toggles: Blot Ice, Jacket, Mix, Stir */}
           <div className="flex flex-wrap items-center gap-2">
             <LabButton
               variant={lfBlotted ? 'emerald' : 'amber'}
@@ -924,6 +950,19 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
               {lfBlotted
                 ? isSi ? 'අයිස් පිසදමා ඇත (වියළි)' : 'Ice Blotted Dry (Filter Paper)'
                 : isSi ? 'තෙත් අයිස් (පිසදමා නැත!)' : 'Wet Ice (Unblotted!)'}
+            </LabButton>
+
+            <LabButton
+              variant={lfJacketOn ? 'emerald' : 'amber'}
+              onClick={() => {
+                setLfJacketOn((j) => !j);
+                onSetInteraction?.('interacted', true);
+              }}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {lfJacketOn
+                ? isSi ? 'ලී ආවරණය: සක්‍රීයයි' : 'Wooden Jacket: ON'
+                : isSi ? 'ලී ආවරණය: නැත' : 'Wooden Jacket: OFF'}
             </LabButton>
 
             <LabButton

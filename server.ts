@@ -335,6 +335,7 @@ async function startServer() {
           : 3000;
   const hostFlagIdx = process.argv.indexOf('--host');
   const cliHost = hostFlagIdx >= 0 ? String(process.argv[hostFlagIdx + 1] || '').trim() : '';
+  const envHost = String(process.env.HOST || '').trim();
   const hasLanFlag = process.argv.includes('--lan');
   const envAllowLan = process.env.THANTRA_ALLOW_LAN === '1';
   const isHostedRuntime =
@@ -344,6 +345,8 @@ async function startServer() {
   let bindHost = '127.0.0.1';
   if (cliHost) {
     bindHost = cliHost;
+  } else if (envHost) {
+    bindHost = envHost;
   } else if (hasLanFlag || envAllowLan || isHostedRuntime) {
     bindHost = '0.0.0.0';
   }
@@ -377,6 +380,7 @@ async function startServer() {
         const isProxyOrigin =
           !isLoopbackBind &&
           (originHost.endsWith('.run.app') ||
+            originHost === 'aistudio.google.com' ||
             originHost.endsWith('.aistudio.google.com') ||
             originHost.endsWith('.googleusercontent.com'));
         if (!isProxyOrigin && (!hostHeader || !allowedHosts.has(originHost))) {

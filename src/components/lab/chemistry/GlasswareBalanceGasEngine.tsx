@@ -21,6 +21,7 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
   practical,
   onCaptureRow,
   onSetInteraction,
+  resetSignal,
 }) => {
   const { t, lang } = useI18n();
   const isSi = lang === 'si';
@@ -35,7 +36,7 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
   const [targetConc, setTargetConc] = useState(0.5);
   const [flaskVol, setFlaskVol] = useState(250);
 
-  const [kclo3Mass, setKclo3Mass] = useState(0.75);
+  const [kmno4Mass, setKmno4Mass] = useState(2.8);
   const [mgMass, setMgMass] = useState(0.041);
   const [roomTempC, setRoomTempC] = useState(27);
 
@@ -45,6 +46,22 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
 
   const runningRef = useRef(running);
   runningRef.current = running;
+
+  useEffect(() => {
+    setB100(0);
+    setB10(20);
+    setB1(6);
+    setB01(0.5);
+    setSampleItem('Watch glass + Na2CO3');
+    setTargetConc(0.5);
+    setFlaskVol(250);
+    setKmno4Mass(2.8);
+    setMgMass(0.041);
+    setRoomTempC(27);
+    setRunning(true);
+    setAnimTime(0);
+    setSmoothTilt(0);
+  }, [practical.id, resetSignal]);
 
   const riderTotal = Number((b100 + b10 + b1 + b01).toFixed(2));
   const targetSampleMass = sampleItem === 'Watch glass' ? 18.42 : sampleItem === 'Watch glass + Na2CO3' ? 44.92 : 249.6;
@@ -78,9 +95,10 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
     }
   }, [practical.simParams.molarMass, targetConc, flaskVol]);
 
+  // 2 KMnO4(s) -> K2MnO4(s) + MnO2(s) + O2(g) : 2 * 158.034 g gives 32.00 g O2
   const gasOut = useMemo(() => {
     if (mode === 'molar_vol_o2') {
-      const mO2 = Number((kclo3Mass * 0.391).toFixed(3));
+      const mO2 = Number((kmno4Mass * (32.0 / 316.068)).toFixed(3));
       const molO2 = mO2 / 32;
       const vGas = Number(((molO2 * 22.4 * ((273.15 + roomTempC) / 273.15) * (760 / (760 - 26.7))) * 1000).toFixed(1));
       const vmStp = Number(((vGas / 1000 / molO2) * (273.15 / (273.15 + roomTempC)) * ((760 - 26.7) / 760)).toFixed(2));
@@ -91,7 +109,7 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
     const nStp = (vH2 / 1000) * (273.15 / (273.15 + roomTempC)) * ((760 - 26.7) / 760) / 22.4;
     const ar = Number((mgMass / nStp).toFixed(1));
     return { vH2, ar };
-  }, [mode, kclo3Mass, roomTempC, mgMass]);
+  }, [mode, kmno4Mass, roomTempC, mgMass]);
 
   const autoBalanceRiders = () => {
     const val = targetSampleMass;
@@ -108,6 +126,7 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
   };
 
   const handleCapture = () => {
+    onSetInteraction?.('interacted', true);
     if (mode === 'glassware_balance') onCaptureRow({ item: sampleItem, mass: riderTotal });
     else if (mode === 'standard_solution') onCaptureRow({ conc: targetConc, vol: flaskVol, mass: solMassG });
     else if (mode === 'molar_vol_o2') onCaptureRow({ mO2: gasOut.mO2 ?? 0.28, vGas: gasOut.vGas ?? 223, vmStp: gasOut.vmStp ?? 22.4 });
@@ -174,30 +193,73 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
         },
       ];
     }
+    if (mode === 'molar_vol_o2') {
+      return [
+        {
+          id: 'km22',
+          label: '2.20 g KMnO₄ (22°C)',
+          labelSi: '2.20 g KMnO₄ (22°C)',
+          active: Math.abs(kmno4Mass - 2.2) < 0.05 && roomTempC === 22,
+          onSelect: () => {
+            setKmno4Mass(2.2);
+            setRoomTempC(22);
+          },
+        },
+        {
+          id: 'km28',
+          label: '2.80 g KMnO₄ (27°C · NIE)',
+          labelSi: '2.80 g KMnO₄ (27°C)',
+          active: Math.abs(kmno4Mass - 2.8) < 0.05 && roomTempC === 27,
+          onSelect: () => {
+            setKmno4Mass(2.8);
+            setRoomTempC(27);
+          },
+        },
+        {
+          id: 'km34',
+          label: '3.40 g KMnO₄ (32°C)',
+          labelSi: '3.40 g KMnO₄ (32°C)',
+          active: Math.abs(kmno4Mass - 3.4) < 0.05 && roomTempC === 32,
+          onSelect: () => {
+            setKmno4Mass(3.4);
+            setRoomTempC(32);
+          },
+        },
+      ];
+    }
     return [
       {
-        id: 'cool',
-        label: 'Cool Lab 22°C',
-        labelSi: 'සිසිල් විද්‍යාගාරය 22°C',
-        active: roomTempC === 22,
-        onSelect: () => setRoomTempC(22),
+        id: 'mg_light',
+        label: '0.031 g Mg (25°C)',
+        labelSi: '0.031 g Mg (25°C)',
+        active: Math.abs(mgMass - 0.031) < 0.002 && roomTempC === 25,
+        onSelect: () => {
+          setMgMass(0.031);
+          setRoomTempC(25);
+        },
       },
       {
-        id: 'sl',
-        label: 'Sri Lanka Room 27°C',
-        labelSi: 'සාමාන්‍ය කාමර උෂ්ණ. 27°C',
-        active: roomTempC === 27,
-        onSelect: () => setRoomTempC(27),
+        id: 'mg_std',
+        label: '0.041 g Mg (27°C · NIE)',
+        labelSi: '0.041 g Mg (27°C)',
+        active: Math.abs(mgMass - 0.041) < 0.002 && roomTempC === 27,
+        onSelect: () => {
+          setMgMass(0.041);
+          setRoomTempC(27);
+        },
       },
       {
-        id: 'warm',
-        label: 'Warm Day 33°C',
-        labelSi: 'උණුසුම් දිනය 33°C',
-        active: roomTempC === 33,
-        onSelect: () => setRoomTempC(33),
+        id: 'mg_high',
+        label: '0.055 g Mg (32°C)',
+        labelSi: '0.055 g Mg (32°C)',
+        active: Math.abs(mgMass - 0.055) < 0.002 && roomTempC === 32,
+        onSelect: () => {
+          setMgMass(0.055);
+          setRoomTempC(32);
+        },
       },
     ];
-  }, [mode, sampleItem, targetConc, flaskVol, roomTempC]);
+  }, [mode, sampleItem, targetConc, flaskVol, kmno4Mass, mgMass, roomTempC]);
 
   const isBalanced = Math.abs(beamDiff) < 0.2;
   const gasTopY = 30 + clamp(((mode === 'molar_vol_o2' ? gasOut.vGas ?? 200 : gasOut.vH2 ?? 40) / (mode === 'molar_vol_o2' ? 320 : 80)) * 90, 12, 95);
@@ -234,15 +296,27 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
         />
 
         <svg viewBox="0 0 540 200" fill="currentColor" className="h-auto w-full select-none">
+          <defs>
+            <linearGradient id="gbgGlassGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#1e293b" stopOpacity="0.82" />
+              <stop offset="35%" stopColor="#94a3b8" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#0f172a" stopOpacity="0.82" />
+            </linearGradient>
+            <linearGradient id="gbgMetalGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#e2e8f0" />
+              <stop offset="50%" stopColor="#94a3b8" />
+              <stop offset="100%" stopColor="#475569" />
+            </linearGradient>
+          </defs>
           {mode === 'glassware_balance' && (
             <>
-              <polygon points="248,162 288,162 268,110" fill="#475569" stroke="#64748b" strokeWidth="1.5" />
+              <polygon points="248,162 288,162 268,110" fill="url(#gbgMetalGrad)" stroke="#64748b" strokeWidth="1.5" />
               <line
                 x1="92"
                 y1={96 - smoothTilt + Math.sin(animTime * 4) * (isBalanced ? 0.6 : 1.5)}
                 x2="438"
                 y2={96 + smoothTilt - Math.sin(animTime * 4) * (isBalanced ? 0.6 : 1.5)}
-                stroke="#cbd5e1"
+                stroke="url(#gbgMetalGrad)"
                 strokeWidth="4.5"
               />
               <rect x="66" y={108 - smoothTilt} width="60" height="8" rx="2" fill="#38bdf8" />
@@ -298,10 +372,10 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
           {(mode === 'molar_vol_o2' || mode === 'ar_mg') && (
             <>
               <rect x="180" y="112" width="260" height="72" rx="4" fill="#0284c7" fillOpacity="0.28" stroke="#64748b" strokeWidth="2" />
-              <rect x="305" y="24" width="48" height="126" rx="3" fill="#0f172a" stroke="#cbd5e1" strokeWidth="2" />
+              <rect x="305" y="24" width="48" height="126" rx="3" fill="url(#gbgGlassGrad)" stroke="#cbd5e1" strokeWidth="2" />
               <rect x="307" y={gasTopY} width="44" height={148 - gasTopY} fill="#0284c7" fillOpacity="0.48" />
-              <rect x="65" y="66" width="66" height="84" rx="6" fill="#1e293b" stroke="#94a3b8" strokeWidth="2" />
-              <rect x="70" y="110" width="56" height="36" rx="3" fill={mode === 'ar_mg' ? '#38bdf8' : '#334155'} fillOpacity="0.35" />
+              <rect x="65" y="66" width="66" height="84" rx="6" fill="url(#gbgGlassGrad)" stroke="#94a3b8" strokeWidth="2" />
+              <rect x="70" y="110" width="56" height="36" rx="3" fill={mode === 'ar_mg' ? '#38bdf8' : '#7e22ce'} fillOpacity="0.45" />
               <path d="M 131 88 Q 228 88 329 144" fill="none" stroke="#cbd5e1" strokeWidth="2.5" />
 
               {[0, 1, 2, 3].map((idx) => {
@@ -322,7 +396,7 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
                 {mode === 'molar_vol_o2' ? 'O₂ Gas' : 'H₂ Gas'}
               </text>
               <text x="98" y="166" textAnchor="middle" fill="#cbd5e1" fontSize="9.5" fontFamily="monospace">
-                {mode === 'molar_vol_o2' ? 'KClO₃ + MnO₂' : 'Mg + dil. HCl'}
+                {mode === 'molar_vol_o2' ? 'KMnO₄(s) + Δ' : 'Mg + dil. HCl'}
               </text>
             </>
           )}
@@ -425,15 +499,15 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {mode === 'molar_vol_o2' ? (
             <LabSlider
-              label={isSi ? 'KClO₃ නියැදි ස්කන්ධය' : 'KClO₃ Sample Mass'}
-              valueText={`${kclo3Mass} g`}
-              min={0.4}
-              max={1.0}
-              step={0.05}
-              value={kclo3Mass}
+              label={isSi ? 'KMnO₄ නියැදි ස්කන්ධය' : 'KMnO₄ Sample Mass'}
+              valueText={`${kmno4Mass.toFixed(2)} g`}
+              min={1.5}
+              max={3.6}
+              step={0.1}
+              value={kmno4Mass}
               onChange={(v) => {
                 onSetInteraction?.('interacted', true);
-                setKclo3Mass(v);
+                setKmno4Mass(v);
               }}
             />
           ) : (

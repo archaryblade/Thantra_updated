@@ -6,6 +6,7 @@ import { useI18n } from '../../../hooks/useI18n.ts';
 import { getSvgCoords } from '../svgPointer.ts';
 import { useLabRaf } from '../useLabRaf.ts';
 import { ScaleLoupe } from '../ScaleLoupe.tsx';
+import { LabViewportTabs } from '../LabViewportTabs.tsx';
 import { createSeededRng, sampleGaussian } from '../../../lib/labSimUtils.ts';
 import {
   LabButton,
@@ -51,6 +52,7 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
   const [sampleScale, setSampleScale] = useState(1.0);
   const [starchAdded, setStarchAdded] = useState(false);
   const [kspCond, setKspCond] = useState<'25C' | '60C' | 'CommonIon'>('25C');
+  const [partitionLayer, setPartitionLayer] = useState<'organic' | 'aqueous'>('organic');
   const [parallaxLevel, setParallaxLevel] = useState(0);
   const [trialNo, setTrialNo] = useState(1);
   const [running, setRunning] = useState(true);
@@ -74,9 +76,12 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
     setSmoothMl(0);
     setSampleScale(1.0);
     setStarchAdded(false);
+    setKspCond('25C');
+    setPartitionLayer('organic');
     setParallaxLevel(0);
     setTrialNo(1);
     setFunnelShaken(true);
+    setRunning(true);
   }, [practical.id, resetSignal]);
 
   const needsAnim =
@@ -108,8 +113,12 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
       const base = kspCond === '25C' ? 11.2 : kspCond === '60C' ? 7.8 : 2.1;
       return Number(Math.max(1.2, base + batchEpJitter).toFixed(2));
     }
+    if (mode === 'kd_partition') {
+      const base = partitionLayer === 'organic' ? 16.5 : 10.0;
+      return Number(Math.max(1.0, base * sampleScale + batchEpJitter).toFixed(2));
+    }
     return Number((baseEndpointMl * sampleScale + batchEpJitter).toFixed(2));
-  }, [mode, baseEndpointMl, sampleScale, kspCond, batchEpJitter]);
+  }, [mode, baseEndpointMl, sampleScale, kspCond, partitionLayer, batchEpJitter]);
 
   const effectiveV1 = Number((v1Ml * sampleScale).toFixed(2));
 
@@ -202,21 +211,31 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
     };
   }, [addedMl, effectiveEndpoint, mode, starchAdded, effectiveV1, isSi]);
 
+  const observedVol = useMemo(
+    () => Number(Math.max(0, addedMl + parallaxLevel * 0.05).toFixed(2)),
+    [addedMl, parallaxLevel],
+  );
+
   const derivedMetric = useMemo(() => {
-    const v = Math.max(0.05, addedMl || effectiveEndpoint);
+    if (addedMl <= 0) return 0;
+    const v = Math.max(0.05, observedVol);
     if (mode === 'iodometric_kio3') return safeEval('6 * 0.02 * 25 / V', { V: v }, 3);
     if (mode === 'kmno4_fe2') return safeEval('(5 * 0.02 * V) / 25', { V: v }, 4);
     if (mode === 'kmno4_oxalate') return safeEval('(2 * 0.05 * 25) / (5 * V)', { V: v }, 4);
-    if (mode === 'double_indicator') return safeEval('(0.1 * V) / (2 * 25)', { V: v }, 4);
+    if (mode === 'double_indicator') {
+      return addedMl <= effectiveV1 + 0.5
+        ? safeEval('(0.1 * V) / 25', { V: v }, 4)
+        : safeEval('(0.1 * V) / (2 * 25)', { V: v }, 4);
+    }
     if (mode === 'ksp_caoh2') {
       const s = (0.05 * v) / (2 * 25);
       const val = 4 * Math.pow(s, 3) * 1e5;
       return Number.isFinite(val) ? Number(val.toFixed(2)) : 0;
     }
-    if (mode === 'kd_partition') return safeEval('(0.05 * V) / 10', { V: v }, 3);
-    if (mode === 'vinegar_acid') return safeEval('(0.1 * V / 1000 * 60 * 40)', { V: v }, 2);
+    if (mode === 'kd_partition') return safeEval('(0.5 * V) / 10', { V: v }, 3);
+    if (mode === 'vinegar_acid') return safeEval('((0.2 * V / 25) * 10 * 60.05) / 10', { V: v }, 2);
     return safeEval('(V * 0.8)', { V: v }, 2);
-  }, [addedMl, effectiveEndpoint, mode]);
+  }, [addedMl, observedVol, mode, effectiveV1]);
 
   const addVol = (dv: number) => {
     dropActiveRef.current = true;
@@ -233,7 +252,8 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
   };
 
   const handleCapture = () => {
-    const v = Number((addedMl + parallaxLevel * 0.05).toFixed(2));
+    if (addedMl <= 0) return;
+    const v = observedVol;
     onSetInteraction?.('interacted', true);
     if (mode === 'ksp_caoh2') {
       onCaptureRow({ trial: `${kspCond} #${trialNo}`, vFinal: v, ksp: derivedMetric });
@@ -241,6 +261,12 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
       onCaptureRow({ trial: `Trial ${trialNo}`, vFinal: v, pct: derivedMetric });
     } else if (mode === 'winkler_do') {
       onCaptureRow({ trial: `Sample ${trialNo}`, vFinal: v, doPpm: derivedMetric });
+    } else if (mode === 'kd_partition') {
+      onCaptureRow({
+        trial: partitionLayer === 'organic' ? 'Butan-1-ol layer' : 'Aqueous layer',
+        vFinal: v,
+        conc: derivedMetric,
+      });
     } else if (mode === 'double_indicator') {
       onCaptureRow({
         trial: addedMl <= effectiveV1 + 0.5 ? `V1 Phenolphthalein` : `V2 Methyl Orange`,
@@ -288,6 +314,30 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
         },
       ];
     }
+    if (mode === 'kd_partition') {
+      return [
+        {
+          id: 'kd_org',
+          label: 'Organic Top Layer (16.5 cm³)',
+          labelSi: 'කාබනික ඉහළ ස්තරය (16.5 cm³)',
+          active: partitionLayer === 'organic',
+          onSelect: () => {
+            setPartitionLayer('organic');
+            setAddedMl(0);
+          },
+        },
+        {
+          id: 'kd_aq',
+          label: 'Aqueous Bottom Layer (10.0 cm³)',
+          labelSi: 'ජලීය පහළ ස්තරය (10.0 cm³)',
+          active: partitionLayer === 'aqueous',
+          onSelect: () => {
+            setPartitionLayer('aqueous');
+            setAddedMl(0);
+          },
+        },
+      ];
+    }
     return [
       {
         id: 'std',
@@ -320,13 +370,19 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
         },
       },
     ];
-  }, [mode, kspCond, baseEndpointMl, sampleScale]);
+  }, [mode, kspCond, partitionLayer, baseEndpointMl, sampleScale]);
 
   const buretteStart = mode === 'kd_partition' ? 210 : 148;
   const flaskCx = buretteStart + 10;
 
   return (
     <div className="space-y-4">
+      <LabViewportTabs
+        preset="titration_bench"
+        accentColor={Number.parseInt(flaskAppearance.color.slice(1), 16) || 0x38bdf8}
+        liquidLevel={Math.max(0.08, 1 - addedMl / 40)}
+        caption3d={`V = ${addedMl.toFixed(2)} cm³ · ${flaskAppearance.label}`}
+      >
       <div className="rounded-xl border border-slate-200/80 bg-slate-950 p-4 text-slate-100 dark:border-white/10">
         <LabCanvasHeader
           title={
@@ -360,6 +416,11 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
           }}
         >
           <defs>
+            <linearGradient id="titrGlassTube" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#1e293b" stopOpacity="0.65" />
+              <stop offset="35%" stopColor="#94a3b8" stopOpacity="0.2" />
+              <stop offset="100%" stopColor="#0f172a" stopOpacity="0.7" />
+            </linearGradient>
             <clipPath id="loupeClip">
               <rect x="292" y="20" width="228" height="170" rx="10" />
             </clipPath>
@@ -367,9 +428,9 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
 
           {mode === 'kd_partition' && (
             <g className="cursor-pointer" onClick={() => setFunnelShaken((s) => !s)}>
-              <path d="M 48 48 Q 82 22 116 48 L 88 122 L 76 122 Z" fill="#0f172a" stroke="#cbd5e1" strokeWidth="1.8" />
-              <path d="M 54 52 Q 82 40 110 52 L 99 82 L 65 82 Z" fill={funnelShaken ? '#f59e0b' : '#fbbf24'} fillOpacity="0.45" />
-              <polygon points="65,82 99,82 88,120 76,120" fill="#38bdf8" fillOpacity="0.45" />
+              <path d="M 48 48 Q 82 22 116 48 L 88 122 L 76 122 Z" fill="url(#titrGlassTube)" stroke="#cbd5e1" strokeWidth="1.8" />
+              <path d="M 54 52 Q 82 40 110 52 L 99 82 L 65 82 Z" fill={funnelShaken ? '#f59e0b' : '#fbbf24'} fillOpacity={partitionLayer === 'organic' ? '0.68' : '0.35'} />
+              <polygon points="65,82 99,82 88,120 76,120" fill="#38bdf8" fillOpacity={partitionLayer === 'aqueous' ? '0.68' : '0.35'} />
               <line x1="65" y1="82" x2="99" y2="82" stroke="#f8fafc" strokeWidth="1.4" />
               <rect x="79" y="122" width="6" height="44" fill="#0f172a" stroke="#cbd5e1" strokeWidth="1.2" />
               <rect x="72" y="126" width="20" height="6" rx="2" fill="#f59e0b" />
@@ -377,7 +438,7 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
                 {isSi ? 'වෙන්කිරීමේ පුනීලය' : 'Separating Funnel'}
               </text>
               <text x="82" y="196" textAnchor="middle" fill="#fcd34d" fontSize="9" fontFamily="monospace">
-                {isSi ? 'කාබනික / ජලීය ස්තර' : 'Org / Aq Phase Equil.'}
+                {partitionLayer === 'organic' ? (isSi ? 'කාබනික ස්තරය' : 'Organic Layer') : isSi ? 'ජලීය ස්තරය' : 'Aqueous Layer'}
               </text>
             </g>
           )}
@@ -391,7 +452,10 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
               updateBuretteFromPointer(e.clientY);
             }}
           >
-            <rect x={buretteStart} y="14" width="20" height="104" fill="#0f172a" stroke="#cbd5e1" strokeWidth="1.5" />
+            <rect x={buretteStart} y="14" width="20" height="104" fill="url(#titrGlassTube)" stroke="#cbd5e1" strokeWidth="1.5" />
+            {[0, 10, 20, 30, 40].map((mark) => (
+              <line key={mark} x1={buretteStart} y1={18 + mark * 2.1} x2={buretteStart + 6} y2={18 + mark * 2.1} stroke="#cbd5e1" strokeOpacity="0.55" strokeWidth="1" />
+            ))}
             <rect
               x={buretteStart + 2}
               y={18 + smoothMl * 2.1}
@@ -472,6 +536,7 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
           </g>
         </svg>
       </div>
+      </LabViewportTabs>
 
       <LabExampleBar examples={examples} />
 
@@ -502,15 +567,35 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
 
       <div className="flex flex-wrap items-center gap-2">
         {mode === 'kd_partition' && (
-          <LabButton variant="amber" onClick={() => setFunnelShaken((s) => !s)}>
-            {funnelShaken
-              ? isSi
-                ? 'සමතුලිතයි (ස්තරය ලබා ගන්නා ලදී)'
-                : 'Equilibrated (Tap Layer Drawn)'
-              : isSi
-                ? 'වෙන්කිරීමේ පුනීලය සොලවන්න'
-                : 'Shake Separating Funnel'}
-          </LabButton>
+          <>
+            <LabButton variant="amber" onClick={() => setFunnelShaken((s) => !s)}>
+              {funnelShaken
+                ? isSi
+                  ? 'සමතුලිතයි (ස්තරය ලබා ගන්නා ලදී)'
+                  : 'Equilibrated (Tap Layer Drawn)'
+                : isSi
+                  ? 'වෙන්කිරීමේ පුනීලය සොලවන්න'
+                  : 'Shake Separating Funnel'}
+            </LabButton>
+            <LabChip
+              selected={partitionLayer === 'organic'}
+              onClick={() => {
+                setPartitionLayer('organic');
+                setAddedMl(0);
+              }}
+            >
+              {isSi ? 'කාබනික ස්තරය (10 cm³)' : 'Organic Layer (10 cm³)'}
+            </LabChip>
+            <LabChip
+              selected={partitionLayer === 'aqueous'}
+              onClick={() => {
+                setPartitionLayer('aqueous');
+                setAddedMl(0);
+              }}
+            >
+              {isSi ? 'ජලීය ස්තරය (10 cm³)' : 'Aqueous Layer (10 cm³)'}
+            </LabChip>
+          </>
         )}
         <LabButton onClick={() => addVol(1.0)} className="font-mono">
           <Droplet className="h-3.5 w-3.5 text-sky-400" /> +1.00 cm³
@@ -532,7 +617,7 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
                 : 'Add Starch Indicator'}
           </LabChip>
         )}
-        <LabButton variant="primary" onClick={handleCapture}>
+        <LabButton variant="primary" disabled={addedMl <= 0} onClick={handleCapture}>
           <Plus className="h-3.5 w-3.5" />
           {t('lab.recordReading')}
         </LabButton>

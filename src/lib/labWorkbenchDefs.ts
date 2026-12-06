@@ -61,13 +61,6 @@ export interface WorkbenchDefinition {
   mistakeRules: WorkbenchMistakeRule[];
 }
 
-function allPlaced(ctx: WorkbenchEvalContext, ids?: string[]): boolean {
-  const placed = new Set(ctx.state.placedIds);
-  if (ids && ids.length > 0) {
-    return ids.every((id) => placed.has(id));
-  }
-  return ctx.state.placedIds.length >= 2;
-}
 
 function hasInteraction(ctx: WorkbenchEvalContext, key: string): boolean {
   return Boolean(ctx.state.interactions[key]);
@@ -147,19 +140,17 @@ function buildLatentFusionDef(practical: LabPractical): WorkbenchDefinition {
     },
   ];
 
-  const ids = apparatus.map((a) => a.id);
-
   const steps: WorkbenchStepDef[] = [
     {
       id: 'assemble',
-      title: 'Assemble Calorimeter & Weigh Empty Cup',
-      titleSi: 'කැලරිමීටරය සවිකර හිස් බඳුන කිරන්න',
-      instruction: 'Place all 5 apparatus items onto the bench slots (click or drag to snap).',
-      instructionSi: 'උපකරණ 5 ම මේසයේ නියමිත ස්ථාන මත තබන්න (ක්ලික් කරන්න හෝ ඇදගෙන යන්න).',
+      title: 'Inspect Calorimeter Jacket & Zero Readings',
+      titleSi: 'කැලරිමීටර ආවරණය හා ශූන්‍ය මිනුම් පරීක්ෂා කරන්න',
+      instruction: 'Verify the wooden jacket is ON and inspect empty cup mass m_c and room temperature on the bench.',
+      instructionSi: 'ලී පරිවාරක ආවරණය ON බව තහවුරු කර හිස් කැලරිමීටර ස්කන්ධය m_c පරීක්ෂා කරන්න.',
       why: 'Including the outer jacket prevents draught losses, and weighing m_c ensures m_c c_c is not omitted from the heat balance.',
       whySi: 'පරිවාරක ආවරණය තාප හානි වළක්වන අතර m_c කිරා ගැනීමෙන් කැලරිමීටරයේ තාප ධාරිතාව ගණනයට එක් වේ.',
       highlightControl: 'assembly',
-      done: (ctx) => allPlaced(ctx, ids),
+      done: (ctx) => ctx.state.interactions['jacketPlaced'] !== false && (hasInteraction(ctx, 'interacted') || hasInteraction(ctx, 'inspectedApparatus')),
     },
     {
       id: 'warm_water',
@@ -171,7 +162,6 @@ function buildLatentFusionDef(practical: LabPractical): WorkbenchDefinition {
       whySi: 'කාමර උෂ්ණත්වයට වඩා ~5 °C ඉහළින් ඇරඹීමෙන් උණුසුම් අවධියේ තාප හානිය හා සිසිල් අවධියේ තාප ලාභය තුලනය වේ.',
       highlightControl: 'theta1',
       done: (ctx) =>
-        allPlaced(ctx, ids) &&
         numInteraction(ctx, 'theta1', 28) >= 31.5 &&
         hasInteraction(ctx, 'theta1Read'),
     },
@@ -248,7 +238,7 @@ function buildLatentFusionDef(practical: LabPractical): WorkbenchDefinition {
       messageSi: 'ආවරණය නොමැති නිසා පරිසරය සමඟ තාප හුවමාරුව 3× වේගවත් වේ.',
       why: 'The wooden jacket creates a stagnant air pocket around the polished copper vessel.',
       whySi: 'ලී ආවරණය මගින් සංවහන තාප හානිය අවම කරයි.',
-      active: (ctx) => !ctx.state.placedIds.includes('jacket') && hasInteraction(ctx, 'iceMixed'),
+      active: (ctx) => ctx.state.interactions['jacketPlaced'] === false && hasInteraction(ctx, 'iceMixed'),
     },
     {
       id: 'no_comp',
@@ -284,19 +274,18 @@ function buildHydrostaticsDef(practical: LabPractical, mode: string): WorkbenchD
     slotLabel: idx === 0 ? 'Stand / Base' : `Bench Slot ${idx + 1}`,
     slotLabelSi: idx === 0 ? 'ආධාරකය / පාදම' : `මේස ස්ථානය ${idx + 1}`,
   }));
-  const ids = baseApps.map((a) => a.id);
 
   if (mode === 'utube') {
     const steps: WorkbenchStepDef[] = [
       {
         id: 'assemble',
-        title: 'Mount Vertical Glass U-Tube & mm Scale',
-        titleSi: 'සිරස් වීදුරු U-නළය හා mm පරිමාණය සවි කරන්න',
-        instruction: 'Place the U-tube stand, water, coconut oil, and dropper onto the bench.',
-        instructionSi: 'U-නළ ආධාරකය, ජලය, පොල්තෙල් හා බිංදු දමනය මේසය මත තබන්න.',
+        title: 'Verify Vertical Glass U-Tube & mm Scale',
+        titleSi: 'සිරස් වීදුරු U-නළය හා mm පරිමාණය පරීක්ෂා කරන්න',
+        instruction: 'Check the vertical U-tube zero datum against the millimetre scale and verify zero trapped bubbles.',
+        instructionSi: 'U-නළයේ සිරස් බව හා ශූන්‍ය මට්ටම mm පරිමාණයෙන් පරීක්ෂා කරන්න.',
         why: 'The U-tube must stand truly vertical against the millimetre scale so column heights h_w and h_l are true vertical heads.',
         whySi: 'U-නළය සිරස්ව පැවතීමෙන් පමණක් h_w සහ h_l නිවැරදි සිරස් පීඩන හිස් ලෙස මැනිය හැක.',
-        done: (ctx) => allPlaced(ctx, ids),
+        done: (ctx) => hasInteraction(ctx, 'interacted') || hasInteraction(ctx, 'columnAdjusted') || hasInteraction(ctx, 'inspectedApparatus'),
       },
       {
         id: 'pour_water',
@@ -306,7 +295,7 @@ function buildHydrostaticsDef(practical: LabPractical, mode: string): WorkbenchD
         instructionSi: 'වායු බුබුළු නොමැතිව පහළ U-වංගුව ජලයෙන් පුරවන්න.',
         why: 'An air bubble breaks hydrostatic pressure continuity between the left and right limbs.',
         whySi: 'වායු බුබුළක් සිරවුවහොත් දෙපස බාහු අතර ද්‍රවස්ථිතික පීඩන සම්බන්ධතාව බිඳ වැටේ.',
-        done: (ctx) => allPlaced(ctx, ids) && !hasInteraction(ctx, 'airBubble'),
+        done: (ctx) => !hasInteraction(ctx, 'airBubble') && (hasInteraction(ctx, 'columnAdjusted') || hasInteraction(ctx, 'interacted')),
       },
       {
         id: 'add_oil',
@@ -362,13 +351,13 @@ function buildHydrostaticsDef(practical: LabPractical, mode: string): WorkbenchD
     const steps: WorkbenchStepDef[] = [
       {
         id: 'assemble',
-        title: 'Assemble Inverted Hare’s U-Tube & Two Beakers',
-        titleSi: 'උඩුකුරු U-නළය හා බීකර දෙක සවි කරන්න',
-        instruction: 'Place the inverted glass U-tube, water beaker, CuSO₄ beaker, and metre rules.',
-        instructionSi: 'හෙයාර් උපකරණය, ජල බීකරය, CuSO₄ බීකරය සහ මීටර රූල මේසය මත තබන්න.',
+        title: 'Inspect Inverted Hare’s U-Tube & Two Beakers',
+        titleSi: 'උඩුකුරු U-නළය හා බීකර දෙක පරීක්ෂා කරන්න',
+        instruction: 'Verify both glass limbs dip cleanly into the distilled water and CuSO₄ beakers.',
+        instructionSi: 'වීදුරු බාහු දෙක ආස්‍රැත ජලය හා CuSO₄ බීකර තුළ නිවැරදිව ගිලී ඇති බව තහවුරු කරන්න.',
         why: 'An air cushion at the top T-junction keeps miscible CuSO₄ and water separated while sharing the same reduced pressure.',
         whySi: 'ඉහළ වායු කලාපය මිශ්‍ර වන ද්‍රව දෙක වෙන්ව තබා එකම අඩු පීඩනය යොදයි.',
-        done: (ctx) => allPlaced(ctx, ids),
+        done: (ctx) => hasInteraction(ctx, 'interacted') || hasInteraction(ctx, 'columnAdjusted') || hasInteraction(ctx, 'inspectedApparatus'),
       },
       {
         id: 'suction',
@@ -378,7 +367,7 @@ function buildHydrostaticsDef(practical: LabPractical, mode: string): WorkbenchD
         instructionSi: 'ඉහළින් වාතය ඉවත් කර ද්‍රව කඳන් ඉහළට ඇද ක්ලිප් එක තදින් වසන්න.',
         why: 'If the pinch clip leaks, air enters and both columns slowly sink while you measure.',
         whySi: 'ක්ලිප් එකෙන් වාතය කාන්දු වුවහොත් කඳන් උස පහළ බසී.',
-        done: (ctx) => allPlaced(ctx, ids) && !hasInteraction(ctx, 'clipLeak') && hasInteraction(ctx, 'columnAdjusted'),
+        done: (ctx) => !hasInteraction(ctx, 'clipLeak') && hasInteraction(ctx, 'columnAdjusted'),
       },
       {
         id: 'record',
@@ -420,7 +409,6 @@ function buildGenericDef(practical: LabPractical): WorkbenchDefinition {
     slotLabel: `Bench Slot ${idx + 1}`,
     slotLabelSi: `මේස ස්ථානය ${idx + 1}`,
   }));
-  const appIds = apparatus.map((a) => a.id);
 
   const steps: WorkbenchStepDef[] = practical.steps.map((s, idx) => {
     const coach = getStepCoachInfo(practical, idx);
@@ -435,11 +423,17 @@ function buildGenericDef(practical: LabPractical): WorkbenchDefinition {
       whySi: coach.whySi,
       highlightControl: s.highlightControl,
       done: (ctx) => {
-        if (idx === 0) return allPlaced(ctx, appIds);
         if (idx === total - 1) return ctx.rows.length >= coach.requiredReadings;
+        if (idx === 0) {
+          return (
+            hasInteraction(ctx, 'interacted') ||
+            hasInteraction(ctx, 'inspectedApparatus') ||
+            ctx.rows.length >= 1
+          );
+        }
         return (
-          allPlaced(ctx, appIds) &&
-          (hasInteraction(ctx, 'interacted') || ctx.rows.length >= Math.min(2, idx))
+          hasInteraction(ctx, 'interacted') &&
+          (ctx.rows.length >= Math.min(2, idx) || total <= 2)
         );
       },
     };

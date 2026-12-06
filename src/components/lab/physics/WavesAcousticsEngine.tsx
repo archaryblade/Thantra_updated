@@ -21,6 +21,7 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
   practical,
   onCaptureRow,
   onSetInteraction,
+  resetSignal,
 }) => {
   const { t, lang } = useI18n();
   const isSi = lang === 'si';
@@ -30,6 +31,8 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
   const [forkHz, setForkHz] = useState(320);
   const [bridgeLcm, setBridgeLcm] = useState(24);
   const [tubeLenCm, setTubeLenCm] = useState(16.1);
+  const [lockedL1, setLockedL1] = useState<number | null>(null);
+  const [lockedL2, setLockedL2] = useState<number | null>(null);
   const [wireDensity, setWireDensity] = useState<number>(Number(practical.simParams.linearDensity || 0.0012));
   const [airSpeedMs, setAirSpeedMs] = useState<number>(Number(practical.simParams.speedMs || 348));
   const [audioOn, setAudioOn] = useState(false);
@@ -42,9 +45,16 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
   const oscRef = useRef<OscillatorNode | null>(null);
 
   useEffect(() => {
+    setTensionKg(2);
+    setForkHz(320);
+    setBridgeLcm(24);
+    setTubeLenCm(16.1);
+    setLockedL1(null);
+    setLockedL2(null);
     setWireDensity(Number(practical.simParams.linearDensity || 0.0012));
     setAirSpeedMs(Number(practical.simParams.speedMs || 348));
-  }, [practical.id, practical.simParams]);
+    setRunning(true);
+  }, [practical.id, practical.simParams, resetSignal]);
 
   const targetFreq = Number(practical.simParams.targetFreqHz || 320);
   const waveSpeed = Number(practical.simParams.waveSpeed || 156);
@@ -202,7 +212,10 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
     } else if (mode === 'sonometer_freq') {
       onCaptureRow({ f: forkHz, invF: Number((1000 / forkHz).toFixed(2)), l: Number(bridgeLcm.toFixed(1)) });
     } else if (mode === 'resonance_one') {
-      onCaptureRow({ fork: singleForkHz, l1: resInfo.exactLcm, l2: resInfo.l2Cm ?? 50, v: resInfo.speedEst ?? airSpeedMs });
+      const l1Val = lockedL1 ?? Number(tubeLenCm.toFixed(1));
+      const l2Val = lockedL2 ?? Number((resInfo.l2Cm ?? 50).toFixed(1));
+      const vMeasured = Number((2 * singleForkHz * (Math.abs(l2Val - l1Val) / 100)).toFixed(1));
+      onCaptureRow({ fork: singleForkHz, l1: l1Val, l2: l2Val, v: vMeasured });
     } else {
       onCaptureRow({ f: forkHz, invF: Number((1000 / forkHz).toFixed(3)), l: Number(tubeLenCm.toFixed(1)) });
     }
@@ -330,9 +343,22 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
         >
+          <defs>
+            <linearGradient id="wavWoodGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#b45309" />
+              <stop offset="50%" stopColor="#78350f" />
+              <stop offset="100%" stopColor="#451a03" />
+            </linearGradient>
+            <linearGradient id="wavGlassTube" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#334155" stopOpacity="0.4" />
+              <stop offset="30%" stopColor="#94a3b8" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#0f172a" stopOpacity="0.55" />
+            </linearGradient>
+          </defs>
           {isSonometer ? (
             <>
-              <rect x="60" y="120" width="380" height="45" rx="4" fill="#78350f" stroke="#d97706" strokeWidth="1.5" />
+              <rect x="60" y="120" width="380" height="45" rx="4" fill="url(#wavWoodGrad)" stroke="#d97706" strokeWidth="1.5" />
+              <circle cx="250" cy="142" r="12" fill="#271204" stroke="#92400e" strokeWidth="1" />
               <circle cx="456" cy="118" r="10" fill="#64748b" stroke="#cbd5e1" />
               <line x1="466" y1="118" x2="466" y2="165" stroke="#cbd5e1" strokeWidth="2" />
               <g
@@ -384,7 +410,10 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
             </>
           ) : (
             <>
-              <rect x="235" y="28" width="38" height="150" rx="3" fill="#0f172a" stroke="#cbd5e1" strokeWidth="2" />
+              <rect x="235" y="28" width="38" height="150" rx="3" fill="url(#wavGlassTube)" stroke="#cbd5e1" strokeWidth="2" />
+              {Array.from({ length: 10 }).map((_, idx) => (
+                <line key={idx} x1="227" y1={35 + idx * 14} x2="235" y2={35 + idx * 14} stroke="#94a3b8" strokeWidth="1" />
+              ))}
               <g className="cursor-ns-resize" onPointerDown={handlePointerDown}>
                 <rect
                   x="237"
@@ -508,9 +537,32 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
             {isSi ? `අනුනාදයට සුසර කරන්න (${resInfo.exactLcm} cm)` : `Tune to Resonance (${resInfo.exactLcm} cm)`}
           </LabButton>
         ) : (
-          <LabButton variant="emerald" onClick={() => setTubeLenCm(resInfo.exactLcm)}>
-            {isSi ? `l₁ වෙත යොමු කරන්න (${resInfo.exactLcm} cm)` : `Snap to l₁ (${resInfo.exactLcm} cm)`}
-          </LabButton>
+          <>
+            <LabButton variant="emerald" onClick={() => setTubeLenCm(resInfo.exactLcm)}>
+              {isSi ? `l₁ වෙත යොමු කරන්න (${resInfo.exactLcm} cm)` : `Snap to l₁ (${resInfo.exactLcm} cm)`}
+            </LabButton>
+            {mode === 'resonance_one' && resInfo.l2Cm !== undefined && (
+              <>
+                <LabButton variant="emerald" onClick={() => setTubeLenCm(resInfo.l2Cm ?? 50)}>
+                  {isSi ? `l₂ වෙත යොමු කරන්න (${resInfo.l2Cm} cm)` : `Snap to l₂ (${resInfo.l2Cm} cm)`}
+                </LabButton>
+                <LabButton
+                  size="xs"
+                  variant={lockedL1 !== null ? 'active' : 'secondary'}
+                  onClick={() => setLockedL1(Number(tubeLenCm.toFixed(1)))}
+                >
+                  {lockedL1 !== null ? `l₁ = ${lockedL1} cm` : isSi ? 'l₁ අගුළුලන්න' : 'Lock l₁'}
+                </LabButton>
+                <LabButton
+                  size="xs"
+                  variant={lockedL2 !== null ? 'active' : 'secondary'}
+                  onClick={() => setLockedL2(Number(tubeLenCm.toFixed(1)))}
+                >
+                  {lockedL2 !== null ? `l₂ = ${lockedL2} cm` : isSi ? 'l₂ අගුළුලන්න' : 'Lock l₂'}
+                </LabButton>
+              </>
+            )}
+          </>
         )}
         <LabButton onClick={() => setRunning((r) => !r)}>
           {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}

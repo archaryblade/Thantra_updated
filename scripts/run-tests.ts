@@ -161,6 +161,25 @@ import { DEFAULT_APPEARANCE, INTERFACE_STYLES, parseW3cTokensJson, resolveAppear
 import { MOODIST_CATEGORIES, MOODIST_SOUNDS } from '../src/hooks/useStudyAudioTools.ts';
 import { resolveEnabledToolIds } from '../src/tools/index.ts';
 import { parseOmrAnswerKey, scoreOmrQuestions } from '../src/lib/omr.ts';
+import {
+  ALL_LAB_PRACTICALS,
+  CHEMISTRY_PRACTICALS,
+  PHYSICS_PRACTICALS,
+} from '../src/lib/labCatalog.ts';
+import { getWorkbenchDef } from '../src/lib/labWorkbenchDefs.ts';
+import {
+  computeCalorimetrySolid,
+  computeLatentFusion,
+  solveDiodeNewtonRaphson,
+  solvePrismSnell,
+  solveWheatstoneMna,
+} from '../src/lib/labSolvers.ts';
+import {
+  computeStudentLatentFusion,
+  createLatentFusionAttempt,
+  simulateLatentFusionWorld,
+} from '../src/lib/labThermalModel.ts';
+import { translateWith } from '../src/lib/i18n.ts';
 import type { OmrQuestionRecord, PaperAttemptRecord, PlanConfig, ScheduleBlock } from '../src/types.ts';
 
 function loadReadOnlyPlan(): PlanConfig {
@@ -3052,6 +3071,120 @@ async function main() {
     assert.ok(!bioRanks.some((r) => r.subject === 'maths'));
     const comBlocks = buildDayTemplate(getTodayKey(), 'home', builtinPlan, dbCom);
     assert.ok(comBlocks.length > 0);
+  });
+
+  await test('37. Lab catalog integrity (43 Physics + 45 Chemistry), authentic workbench specs, Sinhala i18n & calibrated solvers', () => {
+    assert.equal(PHYSICS_PRACTICALS.length, 43);
+    assert.equal(CHEMISTRY_PRACTICALS.length, 45);
+    assert.equal(ALL_LAB_PRACTICALS.length, 88);
+
+    const seenIds = new Set<string>();
+    for (const p of ALL_LAB_PRACTICALS) {
+      assert.ok(!seenIds.has(p.id), `Duplicate practical id ${p.id}`);
+      seenIds.add(p.id);
+      assert.ok(p.tableColumns.length > 0, `${p.id} missing tableColumns`);
+      assert.ok(p.sampleRows.length > 0, `${p.id} missing sampleRows`);
+
+      const colKeys = new Set(p.tableColumns.map((c) => c.key));
+      for (const row of p.sampleRows) {
+        for (const key of Object.keys(row)) {
+          assert.ok(colKeys.has(key), `${p.id} sampleRow key '${key}' missing from tableColumns`);
+        }
+      }
+
+      const def = getWorkbenchDef(p);
+      assert.ok(def.apparatus.length > 0, `${p.id} missing workbench apparatus`);
+      assert.ok(def.steps.length >= 2, `${p.id} missing workbench steps`);
+      for (const item of def.apparatus) {
+        assert.notEqual(item.spec, 'NIE Standard Lab Spec', `${p.id} uses generic spec fallback on ${item.name}`);
+      }
+    }
+
+    // Verify Chem-37 vinegar molarity correction (0.05 M HCl) & new Lab i18n Sinhala purity
+    const chem37 = ALL_LAB_PRACTICALS.find((p) => p.id === 'chem-37');
+    assert.ok(chem37 && chem37.aim.includes('0.05 M HCl') && !chem37.aim.includes('0.10 M HCl'));
+
+    for (const key of [
+      'lab.equipmentStrip',
+      'lab.inspectSpecs',
+      'lab.hideSpecs',
+      'lab.benchReady',
+      'lab.studio2d',
+      'lab.studio3d',
+    ] as const) {
+      const siVal = translateWith('si', key).replace(/\{[^}]+\}/g, '');
+      assert.equal(/[A-Za-z]/.test(siVal), false, `Sinhala translation for ${key} leaked Latin text: ${siVal}`);
+    }
+
+    // Verify physics/optics/thermal/circuits solvers
+    const prism = solvePrismSnell(48, 60, 1.52);
+    assert.equal(prism.tir, false);
+    assert.ok(prism.devDeg > 35 && prism.devDeg < 45);
+    assert.ok(prism.minDevDeg > 35 && prism.minDevDeg < prism.devDeg);
+
+    const diode = solveDiodeNewtonRaphson(1.5, 0.68, 12);
+    assert.ok(diode.diodeV > 0.6 && diode.diodeV < 0.85);
+    assert.ok(diode.currentMa > 40);
+
+    const bridge = solveWheatstoneMna(10, 10, 50);
+    assert.equal(bridge.exactNullCm, 50);
+    assert.ok(Math.abs(bridge.galvMa) < 0.05);
+
+    const solidCal = computeCalorimetrySolid({ solidG: 120, trueC: 380, roomC: 28 });
+    assert.ok(solidCal.theta3 > 25 && solidCal.theta3 < 40);
+    assert.ok(Math.abs(solidCal.derivedCs - 380) < 35);
+
+    const lfStd = computeLatentFusion({ iceG: 18, trueLf: 334, driedIce: true, roomC: 28 });
+    assert.ok(Math.abs(lfStd.derivedLf - 334) < 35);
+
+    // Latent fusion world model detects wet-ice & missing-jacket faults cleanly
+    const attempt = createLatentFusionAttempt(42);
+    const cleanObs = simulateLatentFusionWorld(
+      {
+        attemptSeed: 42,
+        calMassG: attempt.calMassG,
+        calSpecHeatJkgK: attempt.calSpecHeatJkgK,
+        waterMassG: attempt.waterMassG,
+        roomTempC: attempt.roomTempC,
+        dewPointC: attempt.dewPointC,
+        initialWaterC: 34,
+        iceAddedG: 18,
+        iceBlotted: true,
+        jacketOn: true,
+        stirred: true,
+      },
+      attempt.trueLfKjKg
+    );
+    assert.equal(cleanObs.activeMistakes.length, 0);
+    assert.ok(Math.abs(cleanObs.studentExpectedLfKjKg - attempt.trueLfKjKg) < 25);
+
+    const wetObs = simulateLatentFusionWorld(
+      {
+        attemptSeed: 42,
+        calMassG: attempt.calMassG,
+        calSpecHeatJkgK: attempt.calSpecHeatJkgK,
+        waterMassG: attempt.waterMassG,
+        roomTempC: attempt.roomTempC,
+        dewPointC: attempt.dewPointC,
+        initialWaterC: 34,
+        iceAddedG: 18,
+        iceBlotted: false,
+        jacketOn: false,
+        stirred: true,
+      },
+      attempt.trueLfKjKg
+    );
+    assert.ok(wetObs.activeMistakes.includes('wet_ice'));
+    assert.ok(wetObs.activeMistakes.includes('no_jacket'));
+    const lfWithoutCc = computeStudentLatentFusion(
+      0,
+      cleanObs.waterMassWeighedG,
+      attempt.calSpecHeatJkgK,
+      cleanObs.theta1ObservedC,
+      cleanObs.theta2ObservedC,
+      cleanObs.mIceWeighedG
+    );
+    assert.ok(lfWithoutCc < cleanObs.studentExpectedLfKjKg);
   });
 
   console.log(`\nALL ${passed} TEST SUITES PASSED`);
