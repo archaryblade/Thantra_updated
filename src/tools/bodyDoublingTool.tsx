@@ -44,6 +44,7 @@ import {
   CURATED_STUDY_MUSIC_TRACKS,
   YOUTUBE_MUSIC_SUGGESTION_CHIPS,
   parseYouTubeInput,
+  resolveYouTubeTrackMetadata,
   searchCuratedStudyMusic,
 } from '../lib/youtube.ts';
 import { getSubjectLabelI18n } from '../lib/i18n.ts';
@@ -613,94 +614,39 @@ const BodyDoublingPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
       setYtSearchNote(null);
       return;
     }
-    // Also support direct paste of YouTube / YT Music URL seamlessly
+    // Support direct paste of YouTube / YT Music URL or Video ID and resolve title via noembed.com
     const directParsed = parseYouTubeInput(q);
     if (directParsed) {
       bd.shareYouTubeTrack(q, directParsed.displayLabel);
       if (!ctx.globalMuted) setMusicPlaying(true);
       setYtSearchQuery('');
       setYtSearchNote(null);
+      if (directParsed.kind === 'video') {
+        setYtSearching(true);
+        try {
+          const meta = await resolveYouTubeTrackMetadata(q);
+          if (meta?.title) {
+            const label = meta.author ? `${meta.title} — ${meta.author}` : meta.title;
+            bd.shareYouTubeTrack(q, label);
+          }
+        } finally {
+          setYtSearching(false);
+        }
+      }
       return;
     }
-    setYtSearching(true);
-    setYtSearchNote(null);
-    try {
-      const resp = await fetch(`/api/yt/search?q=${encodeURIComponent(q)}`);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = (await resp.json()) as {
-        source?: string;
-        tracks?: Array<{
-          videoId?: string;
-          input?: string;
-          title?: string;
-          subtitle?: string;
-          category?: string;
-          artist?: string;
-          mood?: string;
-          durationText?: string;
-        }>;
-        results?: Array<{
-          videoId?: string;
-          input?: string;
-          title?: string;
-          subtitle?: string;
-          category?: string;
-          artist?: string;
-          mood?: string;
-          durationText?: string;
-        }>;
-      };
-      const rawItems = data.tracks || data.results || [];
-      const items: MusicSearchItem[] = rawItems
-        .map((r) => ({
-          input: r.input || (r.videoId ? `https://music.youtube.com/watch?v=${r.videoId}` : ''),
-          title: r.title || 'Study Audio',
-          subtitle: r.subtitle,
-          category: r.category,
-          artist: r.artist,
-          mood:
-            r.mood ||
-            r.artist ||
-            r.category ||
-            (data.source === 'innertube' || data.source === 'youtube_api'
-              ? 'YouTube Music'
-              : 'Curated'),
-          durationText: r.durationText,
-        }))
-        .filter((x) => Boolean(x.input));
-      if (items.length > 0) {
-        setYtSearchResults(items);
-        setYtSearchNote(
-          data.source === 'innertube' || data.source === 'youtube_api'
-            ? lang === 'si'
-              ? `“${q}” සඳහා ගීත සෙවුම් ප්‍රතිඵල`
-              : `YouTube Music search results for “${q}”`
-            : lang === 'si'
-              ? `“${q}” සඳහා ගැලපෙන අධ්‍යයන ගීත`
-              : `Curated study tracks matching “${q}”`
-        );
-      } else {
-        const localMatches = searchCuratedStudyMusic(q);
-        setYtSearchResults(localMatches);
-        setYtSearchNote(
-          localMatches.length > 0
-            ? lang === 'si'
-              ? `“${q}” සඳහා දේශීය ගැලපුම්`
-              : `Curated fallback matches for “${q}”`
-            : lang === 'si'
-              ? `“${q}” සඳහා ගීත හමු නොවීය. වෙනත් වචනයක් උත්සාහ කරන්න.`
-              : `No tracks matched “${q}”. Try another keyword or paste a link.`
-        );
-      }
-    } catch {
-      const localMatches = searchCuratedStudyMusic(q);
-      setYtSearchResults(localMatches);
-      setYtSearchNote(
-        lang === 'si' ? `“${q}” සඳහා දේශීය ගැලපුම්` : `Local curated matches for “${q}”`
-      );
-    } finally {
-      setYtSearching(false);
-    }
+
+    const localMatches = searchCuratedStudyMusic(q);
+    setYtSearchResults(localMatches);
+    setYtSearchNote(
+      localMatches.length > 0
+        ? lang === 'si'
+          ? `“${q}” සඳහා ගැලපෙන අධ්‍යයන ගීත (ඕනෑම YouTube සබැඳියක්ද මෙහි ඇලවිය හැක)`
+          : `Curated study tracks matching “${q}” (or paste any YouTube URL / Video ID)`
+        : lang === 'si'
+          ? `“${q}” සඳහා ගීත හමු නොවීය. YouTube සබැඳියක් හෝ වෙනත් වචනයක් උත්සාහ කරන්න.`
+          : `No tracks matched “${q}”. Paste a YouTube URL or try another keyword.`
+    );
   };
 
   const networkConfigDrawer = (

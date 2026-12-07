@@ -370,27 +370,6 @@ export async function clearSavedPaperFolder(): Promise<void> {
   await idbDelete(STORE_HANDLES, 'rootDir');
   await idbDelete(STORE_META, 'papersIndex');
   await idbDelete(STORE_META, 'lastFolderLabel');
-  await idbDelete(STORE_META, 'electronDirPath');
-}
-
-export interface ElectronFsBridge {
-  isElectron?: boolean;
-  pickDirectory?: () => Promise<string | null>;
-  restoreAuthorizedDir?: (dirPath: string) => Promise<string | null>;
-  listFilesRecursive?: (dirPath: string) => Promise<Array<{ relPath: string; sizeBytes?: number }>>;
-  readFileBuffer?: (dirPath: string, relPath: string) => Promise<Uint8Array | ArrayBuffer>;
-  writePaperFile?: (dirPath: string, relPath: string, textContent: string) => Promise<boolean>;
-  saveExportFile?: (options: {
-    defaultName: string;
-    content: string;
-    filters?: Array<{ name: string; extensions: string[] }>;
-  }) => Promise<{ saved: boolean; canceled?: boolean; filePath?: string }>;
-}
-
-function getElectronFs(): ElectronFsBridge | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as { electronFs?: ElectronFsBridge };
-  return w.electronFs || null;
 }
 
 export function supportsFileSystemAccess(): boolean {
@@ -440,20 +419,17 @@ export class LocalFolderSource implements PaperSource {
   private entries: PaperIndexEntry[];
   private fileReaders: Map<string, () => Promise<Blob>>;
   private dirHandle?: FileSystemDirectoryHandle | null;
-  private electronDirPath?: string | null;
 
   constructor(opts: {
     folderLabel: string;
     entries: PaperIndexEntry[];
     fileReaders: Map<string, () => Promise<Blob>>;
     dirHandle?: FileSystemDirectoryHandle | null;
-    electronDirPath?: string | null;
   }) {
     this.folderLabel = opts.folderLabel;
     this.entries = opts.entries;
     this.fileReaders = opts.fileReaders;
     this.dirHandle = opts.dirHandle ?? null;
-    this.electronDirPath = opts.electronDirPath ?? null;
   }
 
   async list(): Promise<PaperIndexEntry[]> {
@@ -466,20 +442,6 @@ export class LocalFolderSource implements PaperSource {
   }
 
   async writePapersJsonIfWritable(): Promise<boolean> {
-    if (this.electronDirPath) {
-      const bridge = getElectronFs();
-      if (bridge?.writePaperFile) {
-        try {
-          return await bridge.writePaperFile(
-            this.electronDirPath,
-            'papers.json',
-            JSON.stringify(this.entries, null, 2)
-          );
-        } catch {
-          return false;
-        }
-      }
-    }
     if (!this.dirHandle) return false;
     try {
       // @ts-expect-error queryPermission/requestPermission are part of FS Access API
@@ -500,25 +462,19 @@ export class LocalFolderSource implements PaperSource {
     if (!entry) throw new Error(`Paper "${id}" not found in index.`);
 
     const reader = this.fileReaders.get(entry.file) || this.fileReaders.get(id);
-    // In Electron desktop mode, read directly from disk to avoid duplicating multi-MB PDFs in IndexedDB
-    if (this.electronDirPath && reader) {
-      return await reader();
-    }
 
     // 1. Fast IndexedDB cache lookup by sha256
     const cached = await getCachedBlobBySha(entry.sha256);
     if (cached) return cached;
 
-    // 2. Direct reader from folder handle / Electron fs / FileList
+    // 2. Direct reader from folder handle / FileList
     if (!reader) {
       throw new Error(
         `File "${entry.file}" is not cached and requires re-selecting folder "${this.folderLabel}".`
       );
     }
     const blob = await reader();
-    if (!this.electronDirPath) {
-      await cacheBlobBySha(entry.sha256, blob);
-    }
+    await cacheBlobBySha(entry.sha256, blob);
     return blob;
   }
 }
@@ -640,26 +596,6 @@ export async function restoreRememberedFolderSource(db?: WorklogDB): Promise<{
   needsPermissionPrompt: boolean;
   rememberedLabel: string | null;
 }> {
-  const bridge = getElectronFs();
-  if (bridge?.restoreAuthorizedDir && bridge.listFilesRecursive && bridge.readFileBuffer) {
-    const rememberedDir = await idbGet<string>(STORE_META, 'electronDirPath');
-    if (rememberedDir) {
-      try {
-        const verifiedDir = await bridge.restoreAuthorizedDir(rememberedDir);
-        if (verifiedDir) {
-          const opened = await loadElectronFolderAtPath(bridge, verifiedDir, db);
-          return {
-            source: opened.source,
-            needsPermissionPrompt: false,
-            rememberedLabel: opened.source.folderLabel,
-          };
-        }
-      } catch {
-        // Fall through to browser handle or cached index
-      }
-    }
-  }
-
   const handle = await loadRememberedDirectoryHandle();
   if (handle) {
     try {
@@ -780,71 +716,6 @@ export async function openFolderFromFileList(
     }),
     schemaWarnings,
   };
-}
-
-async function loadElectronFolderAtPath(
-  bridge: ElectronFsBridge,
-  dirPath: string,
-  db?: WorklogDB
-): Promise<{
-  source: LocalFolderSource;
-  schemaWarnings: string[];
-}> {
-  const list = await bridge.listFilesRecursive!(dirPath);
-  const folderLabel = dirPath.split(/[/\\]/).filter(Boolean).pop() || dirPath;
-  await idbSet(STORE_META, 'electronDirPath', dirPath);
-  let existingJson: string | null = null;
-  const scanned: ScannedFileItem[] = [];
-
-  for (const item of list) {
-    if (item.relPath === 'papers.json') {
-      const buf = await bridge.readFileBuffer!(dirPath, item.relPath);
-      existingJson = new TextDecoder().decode(buf);
-    } else if (/\.(pdf|png|jpe?g|webp)$/i.test(item.relPath)) {
-      scanned.push({
-        relPath: item.relPath,
-        sizeBytes: item.sizeBytes,
-        readFile: async () => {
-          const raw = await bridge.readFileBuffer!(dirPath, item.relPath);
-          const arrBuf: ArrayBuffer =
-            raw instanceof ArrayBuffer
-              ? raw
-              : raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
-          return new Blob([arrBuf], {
-            type: item.relPath.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/png',
-          });
-        },
-      });
-    }
-  }
-
-  const { entries, fileReaders, schemaWarnings } = await buildEntriesFromScanned(
-    folderLabel,
-    scanned,
-    existingJson,
-    db,
-    { cacheBlobs: false }
-  );
-  return {
-    source: new LocalFolderSource({
-      folderLabel,
-      entries,
-      fileReaders,
-      electronDirPath: dirPath,
-    }),
-    schemaWarnings,
-  };
-}
-
-export async function openFolderWithElectronFs(db?: WorklogDB): Promise<{
-  source: LocalFolderSource;
-  schemaWarnings: string[];
-} | null> {
-  const bridge = getElectronFs();
-  if (!bridge?.pickDirectory || !bridge.listFilesRecursive || !bridge.readFileBuffer) return null;
-  const dirPath = await bridge.pickDirectory();
-  if (!dirPath) return null;
-  return loadElectronFolderAtPath(bridge, dirPath, db);
 }
 
 /**

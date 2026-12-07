@@ -1,28 +1,21 @@
 # Thantra Nous
 
-Bilingual (English & Sinhala) smart study, syllabus, past-paper, focus, and training planner.
+Bilingual (English & Sinhala) smart study workspace with an adaptive planner, syllabus tracking, virtual physics and chemistry lab, past-paper hub, and serverless P2P study rooms.
 
 ## Run Locally
 
-**Prerequisites:** Node.js `>=24.0.0` (required by `ts-fsrs`)
+**Prerequisites:** Node.js `>=22.0.0`
 
 1. Install dependencies:
    `npm install`
-2. Start the app (binds `127.0.0.1` loopback by default):
+2. Start the development server on `http://localhost:3000`:
    `npm run dev`
-3. Optional global CLI (`thantra start`):
-   `npm run install-cli`
-   Then launch from anywhere with `thantra start` (or `thantra start --bg --open`).
+3. Run checks and tests:
+   `npm test`
 
-## Network Binding & Security
+## Build & Netlify Deployment
 
-- By default, the Express server and Vite dev server bind strictly to `127.0.0.1` (loopback only) and reject non-loopback `Host` headers and cross-origin `Origin` writes with HTTP `403`.
-- To expose the server on your local network (for example, to access from another device):
-  - Pass `--lan` (`npm run start -- --lan` or `thantra start --lan`) or set `THANTRA_ALLOW_LAN=1`, which binds `0.0.0.0`.
-  - Pass `--host <addr>` (`server.ts --host <addr>`) to bind a specific interface address.
-  - **Warning:** Workspace routes (`/db.json`, `/api/worklog`, `/api/import`) have no authentication; anyone on the same network can read, overwrite, or wipe your workspace when bound to a non-loopback address.
-
-## Desktop Packaging (Linux Sandbox)
-
-- The `.deb` package installs Chromium with the OS sandbox enabled and is the safer choice on Linux.
-- The `AppImage` runs with `--no-sandbox` by default because FUSE mounts AppImages `nosuid` and Ubuntu 24.04+ AppArmor restricts unprivileged user namespaces. On systems where user namespaces are permitted, you can opt back into sandboxing with `THANTRA_SANDBOX=1`.
+- **Build command:** `npm run build`
+- **Publish directory:** `dist`
+- Routing, WebAssembly MIME types, security headers, and Permissions-Policy rules are preconfigured in `netlify.toml`.
+- All workspace state persists locally in your browser (`IndexedDB` + `localStorage`) with JSON backup export/import, while Study Rooms, Peer Leaderboard, Screen Portal, Dictionary lookup, and study music metadata use direct browser APIs and WebRTC P2P.

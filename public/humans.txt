@@ -5,4 +5,4 @@ Repository: https://github.com/archaryblade/Tantra
 
 /* SITE */
 Name: Thantra Nous
-Software: React, Vite, TypeScript, Express
+Software: React, Vite, TypeScript, Tailwind CSS

@@ -127,8 +127,6 @@ import {
 import { PlannerView } from './components/PlannerView.tsx';
 import { SyllabusView } from './components/SyllabusView.tsx';
 import { ProgressView } from './components/ProgressView.tsx';
-import { isDoomEasterEggDisabledClient } from './lib/doomEasterEgg.ts';
-import { DoomEasterEggModal } from './components/DoomEasterEggModal.tsx';
 import { SettingsDrawer } from './components/SettingsDrawer.tsx';
 import { WallpaperBackdrop } from './components/WallpaperBackdrop.tsx';
 import { ExamPrepModal } from './components/ExamPrepModal.tsx';
@@ -235,7 +233,7 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayKey());
   const [lastDarkTheme, setLastDarkTheme] = useState<ThemeId>('matte_slate');
   const [lastLightTheme, setLastLightTheme] = useState<ThemeId>('daylight');
-  const [storageMode, setStorageMode] = useState<StorageBackendMode>('server');
+  const [storageMode, setStorageMode] = useState<StorageBackendMode>('browser');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isManualSaving, setIsManualSaving] = useState(false);
   const [appSidebarCollapsed, setAppSidebarCollapsed] = useState(false);
@@ -246,7 +244,6 @@ export default function App() {
   const [showExamModal, setShowExamModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [showDoomEasterEgg, setShowDoomEasterEgg] = useState(false);
   const [settingsInitialSection, setSettingsInitialSection] = useState<'workspace' | undefined>(undefined);
   const [highlightExperimentalNonce, setHighlightExperimentalNonce] = useState(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -649,43 +646,6 @@ export default function App() {
       }
     },
     [persistDb]
-  );
-
-  const handleTriggerDoomEasterEgg = useCallback(() => {
-    if (dbRef.current?.easterEggSeen || isDoomEasterEggDisabledClient()) {
-      return;
-    }
-    setShowDoomEasterEgg(true);
-  }, []);
-
-  const handleDoomEasterEggSeen = useCallback(
-    (serverStamp?: { rev?: number; updated?: number }) => {
-      if (typeof serverStamp?.rev === 'number') {
-        knownServerRevRef.current = Math.max(knownServerRevRef.current, serverStamp.rev);
-      }
-      setDb((prev) => {
-        if (!prev) return prev;
-        const nextRev =
-          typeof serverStamp?.rev === 'number'
-            ? Math.max(Number(prev.rev) || 1, serverStamp.rev)
-            : Number(prev.rev) || 1;
-        const next: WorklogDB = {
-          ...prev,
-          easterEggSeen: true,
-          rev: nextRev,
-          ...(typeof serverStamp?.updated === 'number' ? { updated: serverStamp.updated } : {}),
-        };
-        dbRef.current = next;
-        if (isAutosaveActive(next)) {
-          saveLocalBackupSync(next);
-        }
-        if (storageModeRef.current === 'browser') {
-          void persistWorkspaceDb(next, 'browser');
-        }
-        return next;
-      });
-    },
-    []
   );
 
   const handleToggleExperimentalFeatures = useCallback(
@@ -1999,10 +1959,7 @@ export default function App() {
       ? parts[0].slice(0, 2).toUpperCase()
       : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   })();
-  const workspaceStatusText =
-    storageMode === 'server'
-      ? lang === 'si' ? 'සර්වරය' : 'Synced'
-      : lang === 'si' ? 'පෞද්ගලික' : 'Local';
+  const workspaceStatusText = lang === 'si' ? 'බ්‍රව්සරය' : 'Browser';
   const handleUpdateUserProfile = (profilePatch: WorklogDB['userProfile'] | null) => {
     mutateDb((draft) => profile.updateUserProfile(draft, { profile: profilePatch || null }));
     if (profilePatch?.displayName) {
@@ -3518,8 +3475,6 @@ export default function App() {
             isSavingWorkspace={isManualSaving}
             onToggleAutosave={handleToggleAutosave}
             onToggleExperimentalFeatures={handleToggleExperimentalFeatures}
-            onTriggerDoomEasterEgg={handleTriggerDoomEasterEgg}
-            blockEscapeClose={showDoomEasterEgg}
             onSaveWorkspaceNow={handleSaveWorkspaceNow}
             onImportSeparateFile={handleImportSeparateFile}
             onUpdateAppearance={(patch) =>
@@ -3566,14 +3521,6 @@ export default function App() {
           />
         )}
       </AnimatePresence>
-
-      <DoomEasterEggModal
-        open={showDoomEasterEgg}
-        displayName={db.userProfile?.displayName}
-        storageMode={storageMode}
-        onPersistSeen={handleDoomEasterEggSeen}
-        onClose={() => setShowDoomEasterEgg(false)}
-      />
 
       {showAcademicSetup && (
         <AcademicSetupModal

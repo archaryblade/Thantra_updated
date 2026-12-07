@@ -27,6 +27,7 @@ import {
   extractVideoFilesFromDrop,
   saveLocalVideoFiles,
 } from '../../lib/videoStore.ts';
+import { isSafeHttpUrl } from '../../lib/portalProtocol.ts';
 import { useI18n } from '../../hooks/useI18n.ts';
 
 interface SettingsWallpapersSectionProps {
@@ -50,20 +51,6 @@ export const SettingsWallpapersSection: React.FC<SettingsWallpapersSectionProps>
   const folderInputRef = useRef<HTMLInputElement | null>(null);
 
   const playlist = appearance.videoPlaylist || [];
-  const electronVideoFs =
-    typeof window !== 'undefined'
-      ? (
-          window as unknown as {
-            electronFs?: {
-              pickVideoFiles?: () => Promise<Array<{ path: string; name: string }>>;
-              pickVideoDirectory?: () => Promise<Array<{ path: string; name: string }>>;
-            };
-          }
-        ).electronFs
-      : undefined;
-  const hasElectronVideoPicker = Boolean(
-    electronVideoFs?.pickVideoFiles && electronVideoFs?.pickVideoDirectory
-  );
 
   useEffect(() => {
     if (folderInputRef.current) {
@@ -81,47 +68,6 @@ export const SettingsWallpapersSection: React.FC<SettingsWallpapersSectionProps>
       out.push(item);
     }
     return out;
-  };
-
-  const handlePickElectronVideos = async (mode: 'files' | 'folder') => {
-    if (!electronVideoFs) return;
-    setUploading(true);
-    try {
-      const picked =
-        mode === 'folder'
-          ? await electronVideoFs.pickVideoDirectory?.()
-          : await electronVideoFs.pickVideoFiles?.();
-      if (!picked || picked.length === 0) return;
-
-      const replaceExisting = mode === 'folder' && replaceOnFolder;
-      const res = await fetch('/api/wallpapers/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          files: picked.map((f) => ({ filePath: f.path, name: f.name })),
-          replaceExisting,
-        }),
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as { items?: VideoWallpaperItem[] };
-      const added = Array.isArray(data.items) ? data.items : [];
-      if (added.length > 0) {
-        if (replaceExisting) {
-          await clearAllLocalVideos();
-        }
-        const nextPlaylist = dedupePlaylistById(replaceExisting ? added : [...playlist, ...added]);
-        onUpdateAppearance({
-          wallpaperId: 'video',
-          solidMode: false,
-          videoPlaylist: nextPlaylist,
-          activeVideoId: replaceExisting
-            ? added[0].id
-            : appearance.activeVideoId || added[0].id,
-        });
-      }
-    } finally {
-      setUploading(false);
-    }
   };
 
   const handleUploadFiles = async (files: FileList | File[] | null, replaceExisting = false) => {
@@ -153,7 +99,7 @@ export const SettingsWallpapersSection: React.FC<SettingsWallpapersSectionProps>
   const handleAddVideoUrl = (e: React.FormEvent) => {
     e.preventDefault();
     const url = videoUrlInput.trim();
-    if (!url) return;
+    if (!url || !isSafeHttpUrl(url)) return;
     const rawName =
       videoNameInput.trim() ||
       url.split('/').pop()?.split('?')[0]?.replace(/\.[^.]+$/, '') ||
@@ -178,11 +124,7 @@ export const SettingsWallpapersSection: React.FC<SettingsWallpapersSectionProps>
 
   const handleRemoveVideo = async (item: VideoWallpaperItem) => {
     if (item.source === 'local') {
-      if (item.filePath || item.url?.startsWith('/api/wallpapers/stream')) {
-        await fetch(`/api/wallpapers?id=${encodeURIComponent(item.id)}`, { method: 'DELETE' }).catch(() => undefined);
-      } else {
-        await deleteLocalVideo(item.id);
-      }
+      await deleteLocalVideo(item.id);
     }
     const nextPlaylist = playlist.filter((v) => v.id !== item.id);
     const nextActive =
@@ -194,10 +136,7 @@ export const SettingsWallpapersSection: React.FC<SettingsWallpapersSectionProps>
   };
 
   const handleClearPlaylist = async () => {
-    await Promise.all([
-      clearAllLocalVideos(),
-      fetch('/api/wallpapers?all=1', { method: 'DELETE' }).catch(() => undefined),
-    ]);
+    await clearAllLocalVideos();
     onUpdateAppearance({
       videoPlaylist: [],
       activeVideoId: '',
@@ -286,13 +225,9 @@ export const SettingsWallpapersSection: React.FC<SettingsWallpapersSectionProps>
                   : 'Select a Video Folder (or drop folder / files here)'}
               </div>
               <div className="muted-xs mt-0.5">
-                {hasElectronVideoPicker
-                  ? isSi
-                    ? 'ඔබගේ තැටියෙන් MP4, WebM, MOV වීඩියෝ සෘජුවම ප්‍රවාහනය කරයි (අමතර ගබඩා ඉඩක් නොගනී)'
-                    : 'Streams MP4, WebM, MOV videos directly from disk without copying into browser storage'
-                  : isSi
-                    ? 'ඔබගේ කළඹේ ඇති සියලුම වීඩියෝ ගොනු දේශීය බ්‍රවුසර ගබඩාවට පූරණය කරයි'
-                    : 'Loads all MP4, WebM, MOV videos from your folder into local browser storage'}
+                {isSi
+                  ? 'ඔබගේ කළඹේ ඇති සියලුම වීඩියෝ ගොනු දේශීය බ්‍රවුසර ගබඩාවට පූරණය කරයි'
+                  : 'Loads all MP4, WebM, MOV videos from your folder into local browser storage'}
               </div>
               <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
                 <input
@@ -312,13 +247,7 @@ export const SettingsWallpapersSection: React.FC<SettingsWallpapersSectionProps>
               <button
                 type="button"
                 disabled={uploading}
-                onClick={() => {
-                  if (hasElectronVideoPicker) {
-                    void handlePickElectronVideos('folder');
-                  } else {
-                    folderInputRef.current?.click();
-                  }
-                }}
+                onClick={() => folderInputRef.current?.click()}
                 className="accent-btn inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
               >
                 <FolderOpen className="h-3.5 w-3.5" />
@@ -333,13 +262,7 @@ export const SettingsWallpapersSection: React.FC<SettingsWallpapersSectionProps>
               <button
                 type="button"
                 disabled={uploading}
-                onClick={() => {
-                  if (hasElectronVideoPicker) {
-                    void handlePickElectronVideos('files');
-                  } else {
-                    fileInputRef.current?.click();
-                  }
-                }}
+                onClick={() => fileInputRef.current?.click()}
                 className="glass-subtle inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 hover:brightness-110 dark:text-slate-100 whitespace-nowrap shrink-0"
               >
                 <Upload className="h-3.5 w-3.5" />

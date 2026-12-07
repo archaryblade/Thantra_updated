@@ -5,7 +5,6 @@ import {
   Check,
   ClipboardPaste,
   Copy,
-  Download,
   ExternalLink,
   Globe,
   Keyboard,
@@ -15,16 +14,19 @@ import {
   PictureInPicture2,
   Plus,
   QrCode,
-  Radio,
   Send,
-  Shield,
   ShieldAlert,
   Square,
-  Terminal,
   Trash2,
   Wifi,
 } from 'lucide-react';
 import QRCode from 'qrcode';
+import { joinRoom, setRelayConnectivity, type MessageAction, type Room } from 'trystero';
+import {
+  FREE_PUBLIC_TURN_PRESET,
+  buildIceConfiguration,
+  loadRelayUrls,
+} from '../hooks/useBodyDoubling.ts';
 import { useI18n } from '../hooks/useI18n.ts';
 import { focus } from '../commands/index.ts';
 import {
@@ -32,7 +34,6 @@ import {
   mapClientPointToVideoNorm,
   sanitizePortalInputEvent,
   type PortalInputEvent,
-  type PortalPeerState,
 } from '../lib/portalProtocol.ts';
 import type { ToolPlugin, ToolPluginContext } from './types.ts';
 
@@ -47,10 +48,17 @@ interface PortalBookmark {
 
 interface PortalSessionCreds {
   roomId: string;
-  hostToken: string;
   viewerToken: string;
-  agentToken: string;
+  derivedTopic: string;
 }
+
+interface PortalMetaPayload {
+  kind: 'host_meta';
+  capturing: boolean;
+  label: string;
+}
+
+const PORTAL_APP_ID = 'thantra-screen-portal-v1';
 
 const DEFAULT_PORTAL_PRESETS: PortalBookmark[] = [
   { id: 'preset_chatgpt', label: 'ChatGPT', url: 'https://chatgpt.com', mode: 'capture' },
@@ -81,9 +89,36 @@ const PROMPT_TEMPLATES = [
   },
 ];
 
-function getPortalWsUrl(): string {
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${window.location.host}/ws/portal`;
+function generateRoomCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out;
+}
+
+function generateViewerToken(): string {
+  const bytes = new Uint8Array(10);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function derivePortalRoomTopic(roomId: string, token: string): Promise<string> {
+  const raw = `thantra-portal-v1:${roomId.trim().toUpperCase()}:${token.trim()}`;
+  if (typeof crypto !== 'undefined' && crypto.subtle?.digest) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+    const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    return `tp-${hex.slice(0, 32)}`;
+  }
+  let acc = 2166136261;
+  for (let i = 0; i < raw.length; i++) {
+    acc ^= raw.charCodeAt(i);
+    acc = Math.imul(acc, 16777619);
+  }
+  return `tp-${roomId.trim().toUpperCase()}-${(acc >>> 0).toString(16)}`;
 }
 
 export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
@@ -111,13 +146,11 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
   const [eventLog, setEventLog] = useState<Array<{ id: string; summary: string; via: string; ts: number }>>([]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  // WebSocket + WebRTC bridge state
+  // Serverless WebRTC P2P bridge state
   const [sessionCreds, setSessionCreds] = useState<PortalSessionCreds | null>(null);
-  const [wsConnected, setWsConnected] = useState(false);
-  const [dcOpen, setDcOpen] = useState(false);
-  const [peerState, setPeerState] = useState<PortalPeerState | null>(null);
+  const [p2pActive, setP2pActive] = useState(false);
+  const [peerCount, setPeerCount] = useState(0);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [showAgentSetup, setShowAgentSetup] = useState(false);
   const [bridgeError, setBridgeError] = useState<string | null>(null);
 
   // Companion Viewer credentials (for second device / tab)
@@ -125,15 +158,17 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
   const [viewerTokenInput, setViewerTokenInput] = useState('');
   const [viewerConnecting, setViewerConnecting] = useState(false);
   const [viewerHasRemoteStream, setViewerHasRemoteStream] = useState(false);
+  const [remoteCaptureLabel, setRemoteCaptureLabel] = useState('');
 
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const wsRef = useRef<WebSocket | null>(null);
-  const pcRef = useRef<RTCPeerConnection | null>(null);
-  const dcRef = useRef<RTCDataChannel | null>(null);
-  const hostPcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
-  const hostDcsRef = useRef<Map<string, RTCDataChannel>>(new Map());
+  const roomRef = useRef<Room | null>(null);
+  const roomRoleRef = useRef<'host' | 'viewer' | null>(null);
+  const evtActionRef = useRef<MessageAction<PortalInputEvent> | null>(null);
+  const metaActionRef = useRef<MessageAction<PortalMetaPayload> | null>(null);
+  const peerIdsRef = useRef<Set<string>>(new Set());
+  const unsubsRef = useRef<Array<() => void>>([]);
   const lastMoveSentRef = useRef<number>(0);
 
   const customBookmarks: PortalBookmark[] = useMemo(
@@ -167,76 +202,56 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
     [ctx, isSi]
   );
 
-  const refreshHostDcOpen = useCallback(() => {
-    const anyOpen = Array.from(hostDcsRef.current.values()).some(
-      (dc) => dc.readyState === 'open'
-    );
-    setDcOpen(anyOpen || dcRef.current?.readyState === 'open');
-  }, []);
-
-  const closeHostPeer = useCallback(
-    (viewerId: string) => {
-      try {
-        hostDcsRef.current.get(viewerId)?.close();
-      } catch {
-        // ignore
-      }
-      hostDcsRef.current.delete(viewerId);
-      try {
-        hostPcsRef.current.get(viewerId)?.close();
-      } catch {
-        // ignore
-      }
-      hostPcsRef.current.delete(viewerId);
-      refreshHostDcOpen();
-    },
-    [refreshHostDcOpen]
-  );
-
   const closeBridgeConnections = useCallback(() => {
-    for (const dc of hostDcsRef.current.values()) {
+    for (const unsub of unsubsRef.current) {
       try {
-        dc.close();
+        unsub();
       } catch {
         // ignore
       }
     }
-    hostDcsRef.current.clear();
-    for (const pc of hostPcsRef.current.values()) {
+    unsubsRef.current = [];
+    evtActionRef.current = null;
+    metaActionRef.current = null;
+    peerIdsRef.current.clear();
+
+    const activeRoom = roomRef.current;
+    roomRef.current = null;
+    roomRoleRef.current = null;
+    if (activeRoom) {
       try {
-        pc.close();
+        if (streamRef.current) {
+          activeRoom.removeStream(streamRef.current);
+        }
+      } catch {
+        // ignore
+      }
+      try {
+        void activeRoom.leave();
       } catch {
         // ignore
       }
     }
-    hostPcsRef.current.clear();
-    try {
-      dcRef.current?.close();
-    } catch {
-      // ignore
+    if (remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = null;
     }
-    dcRef.current = null;
-    setDcOpen(false);
-    try {
-      pcRef.current?.close();
-    } catch {
-      // ignore
-    }
-    pcRef.current = null;
-    try {
-      wsRef.current?.close();
-    } catch {
-      // ignore
-    }
-    wsRef.current = null;
-    setWsConnected(false);
-    setPeerState(null);
+    setP2pActive(false);
+    setPeerCount(0);
     setViewerHasRemoteStream(false);
+    setRemoteCaptureLabel('');
   }, []);
 
   const stopCapture = useCallback(() => {
     const s = streamRef.current;
     if (s) {
+      if (roomRef.current && roomRoleRef.current === 'host') {
+        try {
+          roomRef.current.removeStream(s);
+          void metaActionRef.current?.send({ kind: 'host_meta', capturing: false, label: '' });
+        } catch {
+          // ignore
+        }
+      }
       for (const tr of s.getTracks()) tr.stop();
       streamRef.current = null;
     }
@@ -288,19 +303,13 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
       if (!evt) return;
 
       let via = 'local';
-      // 1. Prefer low-latency WebRTC DataChannel when Viewer -> Host channel is open
-      if (dcRef.current && dcRef.current.readyState === 'open' && mode === 'viewer') {
+      if (evtActionRef.current && roomRef.current && peerIdsRef.current.size > 0) {
         try {
-          dcRef.current.send(JSON.stringify({ type: 'portal_input', event: evt }));
-          via = 'webrtc-dc';
+          void evtActionRef.current.send(evt);
+          via = 'webrtc-p2p';
         } catch {
-          // Fall back to WebSocket below
+          // Fall back to local event inspection
         }
-      }
-      // 2. Send over authenticated WebSocket /ws/portal to server relay -> host agent
-      if (via === 'local' && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-        wsRef.current.send(JSON.stringify({ type: 'portal_input', event: evt }));
-        via = 'ws';
       }
 
       if (evt.type !== 'pointer_move') {
@@ -315,189 +324,158 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
         pushEventLog(desc, via);
       }
     },
-    [mode, pushEventLog]
+    [pushEventLog]
   );
 
-  // Start Host WebRTC + WebSocket bridge per viewerId
-  const setupHostRtcForViewer = useCallback(
-    (ws: WebSocket, viewerId: string) => {
-      closeHostPeer(viewerId);
-      const pc = new RTCPeerConnection({
-        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+  const openP2pRoom = useCallback(
+    (derivedTopic: string, password: string, role: 'host' | 'viewer') => {
+      const { rtcConfig, turnConfig } = buildIceConfiguration({
+        stunUrls:
+          'stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302,stun:stun.cloudflare.com:3478',
+        turnUrl: FREE_PUBLIC_TURN_PRESET.turnUrl,
+        turnUser: FREE_PUBLIC_TURN_PRESET.turnUser,
+        turnCred: FREE_PUBLIC_TURN_PRESET.turnCred,
+        iceTransportPolicy: 'all',
+        turnDisabledByUser: false,
       });
-      hostPcsRef.current.set(viewerId, pc);
 
-      const stream = streamRef.current;
-      if (stream) {
-        for (const track of stream.getTracks()) {
-          pc.addTrack(track, stream);
-        }
-      }
+      setRelayConnectivity('online');
+      const room = joinRoom(
+        {
+          appId: PORTAL_APP_ID,
+          password,
+          identity: 'local',
+          trickleIce: true,
+          rtcConfig,
+          ...(turnConfig.length > 0 ? { turnConfig } : {}),
+          relayConfig: {
+            urls: loadRelayUrls(),
+            redundancy: 5,
+            warnOnRelayFailure: false,
+          },
+        },
+        derivedTopic
+      );
 
-      const dc = pc.createDataChannel('portal-input', { ordered: true });
-      hostDcsRef.current.set(viewerId, dc);
-      dc.onopen = () => refreshHostDcOpen();
-      dc.onclose = () => refreshHostDcOpen();
-      dc.onmessage = (msgEv) => {
-        try {
-          const msg = JSON.parse(String(msgEv.data)) as { type?: string; event?: unknown };
-          if (msg.type === 'portal_input') {
-            const safe = sanitizePortalInputEvent(msg.event);
-            if (!safe) return;
-            // Host forwards DataChannel input directly to native agent over WebSocket
-            if (ws.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({ type: 'portal_input', event: safe }));
+      roomRef.current = room;
+      roomRoleRef.current = role;
+
+      const evtAction = room.makeAction<PortalInputEvent>('portalEvt');
+      const metaAction = room.makeAction<PortalMetaPayload>('portalMeta');
+      evtActionRef.current = evtAction;
+      metaActionRef.current = metaAction;
+
+      unsubsRef.current.push(
+        room.onPeerJoin(({ peerId }) => {
+          peerIdsRef.current.add(peerId);
+          setPeerCount(peerIdsRef.current.size);
+          if (role === 'host') {
+            if (streamRef.current) {
+              void room.addStream(streamRef.current, {
+                target: peerId,
+                metadata: { kind: 'screen' },
+              });
             }
-            if (safe.type !== 'pointer_move') {
-              pushEventLog(`viewer:${safe.type}`, 'webrtc-dc');
-            }
-          }
-        } catch {
-          // Ignore malformed DataChannel frame
-        }
-      };
-
-      pc.onicecandidate = (ev) => {
-        if (ev.candidate && ws.readyState === WebSocket.OPEN) {
-          ws.send(
-            JSON.stringify({
-              type: 'rtc_ice',
-              targetViewerId: viewerId,
-              payload: ev.candidate,
-            })
-          );
-        }
-      };
-
-      void pc
-        .createOffer()
-        .then((offer) => pc.setLocalDescription(offer).then(() => offer))
-        .then((offer) => {
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(
-              JSON.stringify({
-                type: 'rtc_offer',
-                targetViewerId: viewerId,
-                payload: offer,
-              })
+            void metaAction.send(
+              {
+                kind: 'host_meta',
+                capturing: Boolean(streamRef.current),
+                label: streamRef.current?.getVideoTracks()[0]?.label || '',
+              },
+              { target: peerId }
             );
           }
         })
-        .catch(() => undefined);
+      );
+
+      unsubsRef.current.push(
+        room.onPeerLeave(({ peerId }) => {
+          peerIdsRef.current.delete(peerId);
+          setPeerCount(peerIdsRef.current.size);
+        })
+      );
+
+      if (role === 'host') {
+        unsubsRef.current.push(
+          evtAction.onMessage((payload) => {
+            const safe = sanitizePortalInputEvent(payload);
+            if (!safe) return;
+            if (safe.type === 'text_paste' && safe.text) {
+              setPromptDraft(safe.text);
+              if (navigator.clipboard?.writeText) {
+                void navigator.clipboard.writeText(safe.text).catch(() => undefined);
+              }
+              pushEventLog(`viewer:paste("${safe.text.slice(0, 22)}")`, 'webrtc-p2p');
+              ctx.showToast(
+                isSi
+                  ? 'දුරස්ථ උපාංගයෙන් Prompt එකක් ලැබුණි.'
+                  : 'Prompt received from Companion Viewer.'
+              );
+            } else if (safe.type === 'panic_disarm') {
+              setCapturePointerMove(false);
+              setCaptureKeyboard(false);
+              pushEventLog('viewer:panic_disarm', 'webrtc-p2p');
+            } else if (safe.type !== 'pointer_move') {
+              pushEventLog(`viewer:${safe.type}`, 'webrtc-p2p');
+            }
+          })
+        );
+      } else {
+        unsubsRef.current.push(
+          room.onPeerStream((stream) => {
+            if (remoteVideoRef.current) {
+              remoteVideoRef.current.srcObject = stream;
+              setViewerHasRemoteStream(true);
+              void remoteVideoRef.current.play().catch(() => undefined);
+            }
+          })
+        );
+        unsubsRef.current.push(
+          metaAction.onMessage((meta) => {
+            if (!meta || meta.kind !== 'host_meta') return;
+            setRemoteCaptureLabel(meta.capturing ? meta.label || 'Shared Screen' : '');
+            if (!meta.capturing && remoteVideoRef.current) {
+              setViewerHasRemoteStream(false);
+            }
+          })
+        );
+      }
+
+      setP2pActive(true);
+      return room;
     },
-    [closeHostPeer, pushEventLog, refreshHostDcOpen]
+    [ctx, isSi, pushEventLog]
   );
 
   const handleCreateBridgeSession = useCallback(async () => {
     setBridgeError(null);
     try {
       closeBridgeConnections();
-      const res = await fetch('/api/portal/session', { method: 'POST' });
-      if (!res.ok) {
-        const msg = isSi
-          ? `ද්වාර සේවාදායකය සම්බන්ධ කළ නොහැක (HTTP ${res.status}). මෙම පාලම සඳහා Thantra Nous දේශීය සේවාදායකය / Desktop App ක්‍රියාත්මක විය යුතුය. Screen Capture සහ Embed Frame තවමත් දේශීයව ක්‍රියා කරයි.`
-          : `Portal bridge unavailable (HTTP ${res.status}). WebRTC/WS pairing requires the Thantra Nous local server or Desktop app; standalone Screen Capture and Embed Frame continue to work.`;
-        setBridgeError(msg);
-        ctx.showToast(isSi ? 'සැසිය ආරම්භ කිරීමට නොහැකි විය.' : 'Portal bridge server unavailable.');
-        return;
-      }
-      const creds = (await res.json()) as PortalSessionCreds;
+      const roomId = generateRoomCode();
+      const viewerToken = generateViewerToken();
+      const derivedTopic = await derivePortalRoomTopic(roomId, viewerToken);
+      const creds: PortalSessionCreds = { roomId, viewerToken, derivedTopic };
       setSessionCreds(creds);
 
-      const viewerHash = encodeURIComponent(
-        JSON.stringify({ room: creds.roomId, token: creds.viewerToken })
-      );
+      const viewerHash = encodeURIComponent(JSON.stringify({ room: roomId, token: viewerToken }));
       const viewerUrl = `${window.location.origin}${window.location.pathname}#portal=${viewerHash}`;
       const qr = await QRCode.toDataURL(viewerUrl, { width: 176, margin: 1 });
       setQrDataUrl(qr);
 
-      const ws = new WebSocket(getPortalWsUrl());
-      wsRef.current = ws;
-
-      ws.addEventListener('open', () => {
-        ws.send(
-          JSON.stringify({
-            type: 'auth',
-            roomId: creds.roomId,
-            role: 'host',
-            token: creds.hostToken,
-          })
-        );
-      });
-
-      ws.addEventListener('message', async (ev) => {
-        try {
-          const msg = JSON.parse(String(ev.data)) as {
-            type?: string;
-            viewerId?: string;
-            state?: PortalPeerState;
-            payload?: unknown;
-            event?: PortalInputEvent;
-          };
-          if (msg.type === 'auth_ok') {
-            setWsConnected(true);
-            setBridgeError(null);
-            ctx.showToast(
-              isSi
-                ? `ද්වාර කාමරය ${creds.roomId} සම්බන්ධ විය.`
-                : `Portal bridge room ${creds.roomId} connected.`
-            );
-          } else if (msg.type === 'peer_state' && msg.state) {
-            setPeerState(msg.state);
-            const activeIds = new Set(msg.state.viewerIds || []);
-            for (const existingId of Array.from(hostPcsRef.current.keys())) {
-              if (!activeIds.has(existingId)) {
-                closeHostPeer(existingId);
-              }
-            }
-            for (const vid of activeIds) {
-              if (!hostPcsRef.current.has(vid)) {
-                setupHostRtcForViewer(ws, vid);
-              }
-            }
-          } else if (msg.type === 'rtc_answer' && msg.payload) {
-            const targetPc = msg.viewerId
-              ? hostPcsRef.current.get(msg.viewerId)
-              : hostPcsRef.current.values().next().value;
-            if (targetPc) {
-              await targetPc.setRemoteDescription(msg.payload as RTCSessionDescriptionInit);
-            }
-          } else if (msg.type === 'rtc_ice' && msg.payload) {
-            const targetPc = msg.viewerId
-              ? hostPcsRef.current.get(msg.viewerId)
-              : hostPcsRef.current.values().next().value;
-            if (targetPc) {
-              await targetPc.addIceCandidate(msg.payload as RTCIceCandidateInit);
-            }
-          } else if (msg.type === 'portal_input' && msg.event) {
-            if (msg.event.type !== 'pointer_move') {
-              pushEventLog(`viewer:${msg.event.type}`, 'ws');
-            }
-          }
-        } catch {
-          // ignore
-        }
-      });
-
-      ws.addEventListener('error', () => {
-        setBridgeError(
-          isSi
-            ? 'WebSocket පාලම සම්බන්ධ වීම අසාර්ථක විය. දේශීය සේවාදායකය ක්‍රියාත්මක දැයි පරීක්ෂා කරන්න.'
-            : 'WebSocket connection failed. Ensure the local Thantra Nous server is running or use Screen Capture directly.'
-        );
-      });
-
-      ws.addEventListener('close', () => {
-        setWsConnected(false);
-      });
+      openP2pRoom(derivedTopic, viewerToken, 'host');
+      ctx.showToast(
+        isSi
+          ? `P2P ද්වාර කාමරය ${roomId} ආරම්භ කළා.`
+          : `P2P Portal room ${roomId} ready for pairing.`
+      );
     } catch (err) {
       const msg = isSi
-        ? 'ද්වාර සේවාදායකයට සම්බන්ධ වීමට නොහැකි විය. Screen Capture තවමත් ක්‍රියා කරයි.'
-        : `Could not reach portal server (${err instanceof Error ? err.message : String(err)}). Screen Capture remains usable locally.`;
+        ? 'WebRTC P2P ද්වාරය ආරම්භ කළ නොහැකි විය. Screen Capture තවමත් දේශීයව ක්‍රියා කරයි.'
+        : `Could not open P2P room (${err instanceof Error ? err.message : String(err)}). Screen Capture remains usable locally.`;
       setBridgeError(msg);
       ctx.showToast(msg);
     }
-  }, [closeBridgeConnections, closeHostPeer, ctx, isSi, pushEventLog, setupHostRtcForViewer]);
+  }, [closeBridgeConnections, ctx, isSi, openP2pRoom]);
 
   const handleConnectAsViewer = useCallback(async () => {
     const roomId = viewerRoomInput.trim().toUpperCase();
@@ -508,84 +486,18 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
     }
     setViewerConnecting(true);
     closeBridgeConnections();
-
     try {
-      const ws = new WebSocket(getPortalWsUrl());
-      wsRef.current = ws;
-
-      const pc = new RTCPeerConnection({
-        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
-      });
-      pcRef.current = pc;
-
-      pc.ontrack = (trackEv) => {
-        const [stream] = trackEv.streams;
-        if (stream && remoteVideoRef.current) {
-          remoteVideoRef.current.srcObject = stream;
-          setViewerHasRemoteStream(true);
-          void remoteVideoRef.current.play().catch(() => undefined);
-        }
-      };
-
-      pc.ondatachannel = (dcEv) => {
-        const dc = dcEv.channel;
-        dcRef.current = dc;
-        dc.onopen = () => setDcOpen(true);
-        dc.onclose = () => setDcOpen(false);
-      };
-
-      pc.onicecandidate = (ev) => {
-        if (ev.candidate && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'rtc_ice', payload: ev.candidate }));
-        }
-      };
-
-      ws.addEventListener('open', () => {
-        ws.send(
-          JSON.stringify({
-            type: 'auth',
-            roomId,
-            role: 'viewer',
-            token,
-          })
-        );
-      });
-
-      ws.addEventListener('message', async (ev) => {
-        try {
-          const msg = JSON.parse(String(ev.data)) as {
-            type?: string;
-            state?: PortalPeerState;
-            payload?: unknown;
-          };
-          if (msg.type === 'auth_ok') {
-            setWsConnected(true);
-            setViewerConnecting(false);
-            ctx.showToast(isSi ? 'නරඹන්නා ලෙස සම්බන්ධ විය.' : `Connected to ${roomId} as Viewer.`);
-          } else if (msg.type === 'peer_state' && msg.state) {
-            setPeerState(msg.state);
-          } else if (msg.type === 'rtc_offer' && msg.payload) {
-            await pc.setRemoteDescription(msg.payload as RTCSessionDescriptionInit);
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            ws.send(JSON.stringify({ type: 'rtc_answer', payload: answer }));
-          } else if (msg.type === 'rtc_ice' && msg.payload) {
-            await pc.addIceCandidate(msg.payload as RTCIceCandidateInit);
-          }
-        } catch {
-          // ignore
-        }
-      });
-
-      ws.addEventListener('close', () => {
-        setWsConnected(false);
-        setViewerConnecting(false);
-      });
+      const derivedTopic = await derivePortalRoomTopic(roomId, token);
+      openP2pRoom(derivedTopic, token, 'viewer');
+      ctx.showToast(
+        isSi ? `${roomId} වෙත P2P නරඹන්නා ලෙස සම්බන්ධ වෙමින්...` : `Joined P2P room ${roomId} as Viewer.`
+      );
     } catch (err) {
+      ctx.showToast(isSi ? 'සම්බන්ධ වීම අසාර්ථක විය.' : `Viewer error: ${String(err)}`);
+    } finally {
       setViewerConnecting(false);
-      ctx.showToast(`Viewer error: ${String(err)}`);
     }
-  }, [closeBridgeConnections, ctx, isSi, viewerRoomInput, viewerTokenInput]);
+  }, [closeBridgeConnections, ctx, isSi, openP2pRoom, viewerRoomInput, viewerTokenInput]);
 
   const handleStartScreenCapture = async () => {
     if (!navigator.mediaDevices?.getDisplayMedia) {
@@ -604,7 +516,8 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
       });
       streamRef.current = stream;
       const track = stream.getVideoTracks()[0];
-      setCaptureLabel(track?.label || 'Captured Surface');
+      const nextLabel = track?.label || 'Captured Surface';
+      setCaptureLabel(nextLabel);
       setCapturing(true);
       track?.addEventListener('ended', () => {
         stopCapture();
@@ -613,10 +526,13 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
         localVideoRef.current.srcObject = stream;
         await localVideoRef.current.play().catch(() => undefined);
       }
-      if (wsRef.current?.readyState === WebSocket.OPEN && peerState?.viewerIds?.length) {
-        for (const vid of peerState.viewerIds) {
-          setupHostRtcForViewer(wsRef.current, vid);
-        }
+      if (roomRef.current && roomRoleRef.current === 'host') {
+        await roomRef.current.addStream(stream, { metadata: { kind: 'screen' } });
+        void metaActionRef.current?.send({
+          kind: 'host_meta',
+          capturing: true,
+          label: nextLabel,
+        });
       }
     } catch (err) {
       const name = (err as { name?: string })?.name;
@@ -776,23 +692,14 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
     });
   };
 
-  const handleArmToggle = () => {
-    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
-    const nextArm = !peerState?.agentArmed;
-    wsRef.current.send(JSON.stringify({ type: 'agent_arm', armed: nextArm }));
-  };
-
   const handlePanicDisarm = () => {
     sendPortalEvent({ type: 'panic_disarm' });
     setCapturePointerMove(false);
     setCaptureKeyboard(false);
-    ctx.showToast(isSi ? 'හදිසි නතර කිරීම සිදු කළා (Disarmed).' : 'Emergency Panic Disarm sent.');
+    ctx.showToast(isSi ? 'හදිසි නතර කිරීම සිදු කළා.' : 'Remote input controls disarmed.');
   };
 
   const activeBookmark = allBookmarks.find((b) => b.url === selectedUrl);
-  const agentCommand = sessionCreds
-    ? `node scripts/portal-host-agent.mjs --url ${getPortalWsUrl()} --room ${sessionCreds.roomId} --token ${sessionCreds.agentToken}`
-    : '';
   const viewerJoinUrl = sessionCreds
     ? `${window.location.origin}${window.location.pathname}#portal=${encodeURIComponent(
         JSON.stringify({ room: sessionCreds.roomId, token: sessionCreds.viewerToken })
@@ -819,8 +726,8 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
               </div>
               <p className="muted-xs">
                 {isSi
-                  ? 'ScreenCapture + WebRTC/WebSocket දුරස්ථ ආදාන පාලනය, Prompt පාලම හෝ Embed කළ හැකි වෙබ් යෙදුම්.'
-                  : 'Stream any AI site or desktop app via ScreenCapture, bridge clicks/keys over WebRTC/WebSocket, or dock embeddable apps.'}
+                  ? 'ScreenCapture + WebRTC P2P සහකාර තිර හුවමාරුව, Prompt පාලම හෝ Embed කළ හැකි වෙබ් යෙදුම්.'
+                  : 'Stream any AI site via ScreenCapture, share live over serverless WebRTC P2P to a phone/tablet, or dock embeddable apps.'}
               </p>
             </div>
           </div>
@@ -829,7 +736,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
             {(
               [
                 ['capture', isSi ? 'තිර ග්‍රහණය' : 'Screen Capture', Monitor],
-                ['viewer', isSi ? 'දුරස්ථ පාලකය' : 'Remote Viewer', MonitorSmartphone],
+                ['viewer', isSi ? 'සහකාර නරඹන්නා' : 'Remote Viewer', MonitorSmartphone],
                 ['embed', isSi ? 'වෙබ් රාමුව' : 'Embed Frame', Globe],
               ] as Array<[PortalMode, string, React.ComponentType<{ className?: string }>]>
             ).map(([m, label, Icon]) => (
@@ -910,7 +817,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
             type="text"
             value={newLabel}
             onChange={(e) => setNewLabel(e.target.value)}
-            placeholder={isSi ? 'යෙදුමේ නම (උදා: Local AI)' : 'App label (e.g., My AI)'}
+            placeholder={isSi ? 'යෙදුමේ නම (උදා: My AI)' : 'App label (e.g., My AI)'}
             className="glass-subtle w-36 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100"
           />
           <input
@@ -938,7 +845,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
         </form>
       </div>
 
-      {/* Mode 1: Screen Capture + Coordinate Bridge */}
+      {/* Mode 1: Screen Capture + Serverless WebRTC P2P Pairing */}
       {mode === 'capture' && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           <div className="space-y-3 xl:col-span-2">
@@ -1064,8 +971,8 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                   </div>
                   <p className="muted-xs">
                     {isSi
-                      ? 'ඉහත "Open" බොත්තමෙන් ChatGPT / Claude විවෘත කර, "Select Tab / Window" ඔබා එම ටැබය තෝරන්න. වීඩියෝව මත ක්ලික්/යතුරු ස්ථානගත කිරීම සජීවීව මැන බලයි.'
-                      : '1) Open your AI site in another tab or app. 2) Click "Select Tab / Window / Screen" to stream it here. 3) Pair a phone/tablet Viewer or Host Bridge Agent to inject real clicks, typing & pasted prompts.'}
+                      ? 'ඉහත "විවෘත කරන්න" බොත්තමෙන් ChatGPT / Claude විවෘත කර, "AI ටැබය / කවුළුව තෝරන්න" ඔබා එම ටැබය තෝරන්න. වීඩියෝව මත ක්ලික්/යතුරු ස්ථානගත කිරීම හෝ දුරකථනයකට සජීවීව බෙදා ගැනීම කළ හැකිය.'
+                      : '1) Open your AI site in another tab or app. 2) Click "Select Tab / Window / Screen" to stream it here. 3) Pair a phone/tablet Viewer over encrypted WebRTC P2P to view live and relay prompts.'}
                   </p>
                   <button
                     type="button"
@@ -1084,24 +991,17 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                   <span className="max-w-[220px] truncate">{captureLabel}</span>
                 </div>
               )}
-
-              {capturing && peerState?.agentArmed && (
-                <div className="pointer-events-none absolute right-3 top-3 flex items-center gap-1 rounded-lg bg-rose-600/90 px-2.5 py-1 text-[11px] font-semibold text-white">
-                  <Radio className="h-3 w-3 animate-pulse" />
-                  <span>{isSi ? 'සජීවී ආදානය සක්‍රීයයි' : 'LIVE INPUT ARMED'}</span>
-                </div>
-              )}
             </div>
 
-            {/* Better-Idea Prompt Composer + Clipboard / Text-Paste Bridge */}
+            {/* Prompt Composer + P2P Clipboard Relay */}
             <div className="glass-panel space-y-2.5 rounded-2xl p-4">
               <div className="row-between">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
                   <ClipboardPaste className="accent-text h-4 w-4" />
                   <span>
                     {isSi
-                      ? 'ස්මාර්ට් AI Prompt පාලම (එක්-ක්ලික් පිටපත් / Host Paste)'
-                      : 'Smart AI Prompt Composer (Instant Clipboard / Host Paste Bridge)'}
+                      ? 'ස්මාර්ට් AI Prompt පාලම (පිටපත් / P2P හුවමාරුව)'
+                      : 'Smart AI Prompt Composer (Instant Clipboard / P2P Prompt Relay)'}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -1126,8 +1026,8 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                   onChange={(e) => setPromptDraft(e.target.value)}
                   placeholder={
                     isSi
-                      ? 'ඔබේ ප්‍රශ්නය මෙහි ලියන්න — පිටපත් කරන්න හෝ Host Agent වෙත කෙලින්ම Paste කරන්න...'
-                      : 'Compose a study prompt cleanly here, then Copy or send via Host Agent `text_paste` (avoids per-keystroke IME glitches)...'
+                      ? 'ඔබේ ප්‍රශ්නය මෙහි ලියන්න — පිටපත් කරන්න හෝ යුගල කළ උපාංගය වෙත යවන්න...'
+                      : 'Compose a study prompt cleanly here, then Copy or relay it over WebRTC P2P...'
                   }
                   className="glass-subtle flex-1 resize-none rounded-xl px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100"
                 />
@@ -1156,36 +1056,36 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                     className="accent-btn inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-40"
                   >
                     <Send className="h-3.5 w-3.5" />
-                    <span>{isSi ? 'Host වෙත යවන්න' : 'Send Paste'}</span>
+                    <span>{isSi ? 'යවන්න' : 'Relay Prompt'}</span>
                   </button>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right Column: WebRTC / WebSocket Pairing + Host Native Agent + Live Telemetry */}
+          {/* Right Column: Serverless WebRTC P2P Pairing + Live Event Stream */}
           <div className="space-y-3">
             <div className="glass-panel space-y-3 rounded-2xl p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
                   <Wifi className="accent-text h-4 w-4" />
-                  <span>{isSi ? 'WebRTC & WebSocket පාලම' : 'WebRTC & WebSocket Bridge'}</span>
+                  <span>{isSi ? 'WebRTC P2P සහකාර පාලම' : 'WebRTC P2P Companion Bridge'}</span>
                 </div>
                 <span
                   className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                    wsConnected
+                    p2pActive
                       ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
                       : 'bg-slate-500/15 text-slate-500 dark:text-slate-400'
                   }`}
                 >
-                  {wsConnected ? (dcOpen ? 'WS + RTC DC' : 'WS LIVE') : 'OFFLINE'}
+                  {p2pActive ? (peerCount > 0 ? `P2P (${peerCount})` : 'P2P READY') : 'OFFLINE'}
                 </span>
               </div>
 
               <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                 {isSi
-                  ? 'එකම පරිගණකයේ කර්සර ගැටුම් වළක්වා ගැනීමට, දුරකථනයකින් හෝ ටැබ්ලටයකින් තිරය පාලනය කිරීමට QR කේතය පරිලෝකනය කරන්න.'
-                  : 'Pair a phone, tablet, or second window as a remote touch/keyboard controller over WebRTC DataChannel + WebSocket, or run the native host input agent.'}
+                  ? 'සේවාදායකයක් නොමැතිව සෘජු WebRTC හරහා දුරකථනයක් හෝ දෙවන උපාංගයක් සහකාර නරඹන්නෙකු ලෙස සම්බන්ධ කිරීමට QR කේතය පරිලෝකනය කරන්න.'
+                  : 'Stream this screen live to a phone, tablet, or second browser directly over encrypted serverless WebRTC P2P via QR code.'}
               </p>
 
               {bridgeError && (
@@ -1194,13 +1094,13 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                 </div>
               )}
 
-              {!sessionCreds ? (
+              {!sessionCreds || !p2pActive ? (
                 <button
                   type="button"
                   onClick={() => void handleCreateBridgeSession()}
                   className="accent-btn w-full rounded-xl py-2 text-xs font-semibold"
                 >
-                  {isSi ? 'සජීවී පාලමක් අරඹන්න (/ws/portal)' : 'Start Paired Bridge Session'}
+                  {isSi ? 'P2P සහකාර සැසියක් අරඹන්න' : 'Start P2P Companion Session'}
                 </button>
               ) : (
                 <div className="space-y-2.5">
@@ -1214,8 +1114,10 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                       </div>
                     </div>
                     <div className="text-right font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                      <div>{isSi ? 'නරඹන්නන්' : 'Viewers'}: {peerState?.viewerCount ?? 0}</div>
-                      <div>{isSi ? 'නියෝජිතයා' : 'Agent'}: {peerState?.agentConnected ? (isSi ? 'සම්බන්ධයි' : 'Online') : isSi ? 'රැඳී සිටී' : 'Waiting'}</div>
+                      <div>
+                        {isSi ? 'නරඹන්නන්' : 'Viewers'}: {peerCount}
+                      </div>
+                      <div>{capturing ? (isSi ? 'ප්‍රවාහය සක්‍රීයයි' : 'Streaming') : isSi ? 'තිරය සූදානම් නැත' : 'Idle'}</div>
                     </div>
                   </div>
 
@@ -1237,100 +1139,46 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                         <button
                           type="button"
                           onClick={() =>
-                            void copyText('viewer_url', viewerJoinUrl, isSi ? 'සබැඳිය පිටපත් කළා.' : 'Companion Viewer link copied.')
+                            void copyText(
+                              'viewer_url',
+                              viewerJoinUrl,
+                              isSi ? 'සබැඳිය පිටපත් කළා.' : 'Companion Viewer link copied.'
+                            )
                           }
                           className="glass-subtle inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-700 dark:text-slate-200"
                         >
-                          {copiedKey === 'viewer_url' ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                          {copiedKey === 'viewer_url' ? (
+                            <Check className="h-3 w-3 text-emerald-500" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
                           <span>{isSi ? 'සබැඳිය පිටපත්' : 'Copy Link'}</span>
                         </button>
                       </div>
                     </div>
                   )}
 
-                  {/* Agent Arm / Panic Controls */}
                   <div className="flex gap-1.5">
                     <button
                       type="button"
-                      disabled={!peerState?.agentConnected}
-                      onClick={handleArmToggle}
-                      className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold disabled:opacity-40 ${
-                        peerState?.agentArmed
-                          ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                          : 'glass-subtle text-slate-800 dark:text-slate-100'
-                      }`}
+                      onClick={() => {
+                        closeBridgeConnections();
+                        setSessionCreds(null);
+                        setQrDataUrl('');
+                      }}
+                      className="flex-1 glass-subtle inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
                     >
-                      <Shield className="h-3.5 w-3.5" />
-                      <span>
-                        {peerState?.agentArmed
-                          ? isSi
-                            ? 'නියෝජිතයා අක්‍රීය'
-                            : 'Disarm Agent'
-                          : isSi
-                            ? 'Host නියෝජිතයා සක්‍රීය'
-                            : 'Arm Host Agent'}
-                      </span>
+                      <span>{isSi ? 'සැසිය වසන්න' : 'Close Room'}</span>
                     </button>
                     <button
                       type="button"
                       onClick={handlePanicDisarm}
                       className="inline-flex items-center justify-center gap-1 rounded-xl bg-rose-600/90 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500"
-                      title={isSi ? 'වහාම Host ආදානය නතර කරන්න (Shift+Esc)' : 'Immediately disarm host injection (Shift+Esc)'}
+                      title={isSi ? 'ආදාන ග්‍රහණය වහාම නතර කරන්න (Shift+Esc)' : 'Disarm input capture immediately (Shift+Esc)'}
                     >
                       <ShieldAlert className="h-3.5 w-3.5" />
                       <span>{isSi ? 'නවතන්න' : 'Stop'}</span>
                     </button>
-                  </div>
-
-                  {/* Host Native Agent Setup Collapsible */}
-                  <div className="border-t border-slate-200/50 pt-2 dark:border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setShowAgentSetup((v) => !v)}
-                      className="flex w-full items-center justify-between text-left text-[11px] font-semibold text-slate-700 dark:text-slate-200"
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <Terminal className="h-3.5 w-3.5 accent-text" />
-                        <span>{isSi ? 'දේශීය Host ආදාන නියෝජිත (Node ≥22)' : 'Native Host Input Agent (Node ≥22)'}</span>
-                      </span>
-                      <span>{showAgentSetup ? (isSi ? 'සඟවන්න' : 'Hide') : isSi ? 'සැකසීම' : 'Setup'}</span>
-                    </button>
-                    {showAgentSetup && (
-                      <div className="mt-2 space-y-2 rounded-xl bg-slate-950/75 p-2.5 font-mono text-[10px] text-slate-200">
-                        <div className="text-slate-300">
-                          {peerState?.agentConnected
-                            ? isSi
-                              ? 'Host නියෝජිතයා සම්බන්ධයි. ආදාන යැවීමට ඉහත "Host නියෝජිතයා සක්‍රීය" ක්ලික් කරන්න.'
-                              : 'Host agent is connected. Click "Arm Host Agent" above when ready to relay input.'
-                            : isSi
-                              ? 'Host නියෝජිතයා තවම සම්බන්ධ නැත. ඔබේ පරිගණකයේ මෙම විධානය ක්‍රියාත්මක කරන්න:'
-                              : 'Host agent not detected yet. Download and run this script on your computer (add `--arm` to inject OS clicks/keys via xdotool/PowerShell/osascript):'}
-                        </div>
-                        <div className="break-all rounded bg-black/50 p-2 text-emerald-300 select-all">
-                          {agentCommand}
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void copyText('agent_cmd', `${agentCommand} --arm`, isSi ? 'නියෝජිත විධානය පිටපත් කළා.' : 'Agent command copied.')
-                            }
-                            className="inline-flex items-center gap-1 rounded bg-white/10 px-2 py-1 text-[10px] font-semibold hover:bg-white/20"
-                          >
-                            <Copy className="h-3 w-3" />
-                            <span>{isSi ? '--arm සමඟ පිටපත්' : 'Copy w/ --arm'}</span>
-                          </button>
-                          <a
-                            href="/api/portal/agent"
-                            download="portal-host-agent.mjs"
-                            className="inline-flex items-center gap-1 rounded bg-white/10 px-2 py-1 text-[10px] font-semibold hover:bg-white/20"
-                          >
-                            <Download className="h-3 w-3" />
-                            <span>{isSi ? '.mjs බාගන්න' : 'Download .mjs'}</span>
-                          </a>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 </div>
               )}
@@ -1356,7 +1204,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                 <div className="rounded-xl border border-dashed border-slate-300/50 p-3 text-center text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400">
                   {isSi
                     ? 'වීඩියෝව මත ක්ලික්, scroll හෝ Prompt යවන විට ඛණ්ඩාංක මෙහි පෙන්වයි.'
-                    : 'Click, scroll, type, or send a prompt over the captured video to inspect normalized (x, y) & WebRTC/WS events.'}
+                    : 'Click, scroll, type, or send a prompt over the captured video to inspect normalized (x, y) & P2P events.'}
                 </div>
               ) : (
                 <div className="learnos-scroll max-h-48 space-y-1 overflow-y-auto font-mono text-[10px]">
@@ -1410,7 +1258,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                 ? isSi
                   ? 'සම්බන්ධ වෙමින්...'
                   : 'Connecting...'
-                : wsConnected
+                : p2pActive
                   ? isSi
                     ? 'නැවත සම්බන්ධ කරන්න'
                     : 'Reconnect'
@@ -1446,14 +1294,53 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
               playsInline
               className={`h-full w-full object-contain ${viewerHasRemoteStream ? 'block' : 'hidden'}`}
             />
+            {remoteCaptureLabel && viewerHasRemoteStream && (
+              <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="max-w-[220px] truncate">{remoteCaptureLabel}</span>
+              </div>
+            )}
             {!viewerHasRemoteStream && (
               <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                {wsConnected
-                  ? 'Connected! Waiting for Host ScreenCapture WebRTC track...'
-                  : 'Connect using the Room ID & Viewer Token (or QR link) from the Host device.'}
+                {p2pActive
+                  ? isSi
+                    ? 'P2P සම්බන්ධයි! Host උපාංගයෙන් ScreenCapture ප්‍රවාහය ලැබෙන තෙක් රැඳී සිටින්න...'
+                    : 'Connected over P2P! Waiting for Host ScreenCapture stream...'
+                  : isSi
+                    ? 'Host උපාංගයෙන් ලැබුණු කාමර අංකය හා ටෝකනය (හෝ QR සබැඳිය) භාවිතා කර සම්බන්ධ වන්න.'
+                    : 'Connect using the Room ID & Viewer Token (or QR link) from the Host device.'}
               </div>
             )}
           </div>
+
+          {/* Remote Prompt Relay to Host */}
+          {p2pActive && (
+            <div className="glass-panel flex flex-col gap-2 rounded-2xl p-3 sm:flex-row">
+              <input
+                type="text"
+                value={promptDraft}
+                onChange={(e) => setPromptDraft(e.target.value)}
+                placeholder={
+                  isSi
+                    ? 'Host උපාංගයේ පසුරු පුවරුවට යැවීමට Prompt එකක් ලියන්න...'
+                    : 'Type a prompt to send straight to the Host clipboard & composer...'
+                }
+                className="glass-subtle flex-1 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100"
+              />
+              <button
+                type="button"
+                disabled={!promptDraft.trim()}
+                onClick={() => {
+                  sendPortalEvent({ type: 'text_paste', text: promptDraft.trim() });
+                  ctx.showToast(isSi ? 'Host උපාංගයට Prompt යැව්වා.' : 'Prompt relayed to Host.');
+                }}
+                className="accent-btn inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-40"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>{isSi ? 'Host වෙත යවන්න' : 'Send to Host'}</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1465,7 +1352,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
               <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
               <span>
                 {isSi
-                  ? 'ChatGPT/Claude වැනි බොහෝ AI අඩවි iframe අවහිර කරයි — ඒවා සඳහා ඉහත "Screen Capture" භාවිතා කරන්න. Desmos/GeoGebra මෙහි ක්‍රියා කරයි.'
+                  ? 'ChatGPT/Claude වැනි බොහෝ AI අඩවි iframe අවහිර කරයි — ඒවා සඳහා ඉහත "තිර ග්‍රහණය" භාවිතා කරන්න. Desmos/GeoGebra මෙහි ක්‍රියා කරයි.'
                   : 'Note: Major AI hosts (ChatGPT, Claude) block iframes via X-Frame-Options—use Screen Capture above for those. Desmos & GeoGebra embed directly here.'}
               </span>
             </div>
@@ -1474,7 +1361,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
               onClick={() => setMode('capture')}
               className="accent-btn rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap"
             >
-              Switch to ScreenCapture
+              {isSi ? 'තිර ග්‍රහණයට මාරුවන්න' : 'Switch to ScreenCapture'}
             </button>
           </div>
           {isSafeHttpUrl(selectedUrl) ? (
@@ -1523,7 +1410,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
             )
           ) : (
             <div className="glass-panel rounded-2xl p-6 text-center text-xs text-slate-500">
-              Select a valid http:// or https:// app above.
+              {isSi ? 'ඉහතින් වලංගු http:// හෝ https:// යෙදුමක් තෝරන්න.' : 'Select a valid http:// or https:// app above.'}
             </div>
           )}
         </div>
@@ -1536,9 +1423,9 @@ export const screenPortalToolPlugin: ToolPlugin = {
   id: 'screen_portal',
   name: 'App & AI Portal',
   shortName: 'AI Portal',
-  subtitle: 'ScreenCapture app bridge, WebRTC/WS remote input & quick launch',
+  subtitle: 'ScreenCapture app bridge, serverless WebRTC P2P viewer & quick launch',
   description:
-    'Stream an external AI website or app via ScreenCapture, relay normalized pointer/key/prompt events over WebRTC DataChannel & WebSocket to a native host agent, or dock embeddable study tools.',
+    'Stream an external AI website or app via ScreenCapture, share live over serverless WebRTC P2P to a companion device with prompt relay, or dock embeddable study tools.',
   category: 'experimental',
   icon: Cast,
   defaultEnabled: false,

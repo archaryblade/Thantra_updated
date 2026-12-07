@@ -33,7 +33,6 @@ import {
   computeWeakTopicRanks,
   normalizePaperKind,
   openFolderFromFileList,
-  openFolderWithElectronFs,
   openFolderWithFileSystemAccess,
   queuePaperForOmr,
   requestSavedFolderPermission,
@@ -282,18 +281,6 @@ const PaperHubPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
     setScanning(true);
     setSchemaWarnings([]);
     try {
-      const electronRes = await openFolderWithElectronFs(ctx.db);
-      if (electronRes) {
-        setSource(electronRes.source);
-        const list = await electronRes.source.list();
-        setEntries(list);
-        setSchemaWarnings(electronRes.schemaWarnings);
-        setNeedsPermission(false);
-        setRememberedLabel(electronRes.source.folderLabel);
-        ctx.showToast(`Indexed ${list.length} papers from ${electronRes.source.folderLabel}.`);
-        return;
-      }
-
       if (supportsFileSystemAccess()) {
         const res = await openFolderWithFileSystemAccess(ctx.db);
         const list = await res.source.list();

@@ -100,10 +100,7 @@ export const WallpaperBackdrop: React.FC<WallpaperBackdropProps> = ({
       }
     };
 
-    const usesDirectStream =
-      Boolean(targetVideoItem?.url && targetVideoItem.url.startsWith('/api/wallpapers/stream'));
-
-    if (!isVideoMode || !targetVideoItem || targetVideoItem.source !== 'local' || usesDirectStream) {
+    if (!isVideoMode || !targetVideoItem || targetVideoItem.source !== 'local') {
       revokePrevious();
       setActiveLocalSrc(null);
       return;
@@ -149,9 +146,6 @@ export const WallpaperBackdrop: React.FC<WallpaperBackdropProps> = ({
   const currentSrc = useMemo(() => {
     if (!targetVideoItem) return '';
     if (targetVideoItem.source === 'url') return targetVideoItem.url || '';
-    if (targetVideoItem.url && targetVideoItem.url.startsWith('/api/wallpapers/stream')) {
-      return targetVideoItem.url;
-    }
     return activeLocalSrc?.id === targetVideoItem.id ? activeLocalSrc.url : '';
   }, [targetVideoItem, activeLocalSrc]);
 

@@ -373,30 +373,7 @@ export async function lookupDictionaryWord(rawWord: string): Promise<DictEntry> 
     return localMap[key];
   }
 
-  try {
-    const res = await fetch(`/api/dictionary?word=${encodeURIComponent(cleaned)}`);
-    if (res.ok) {
-      const data = (await res.json()) as DictEntry;
-      if (data && Array.isArray(data.meanings) && data.meanings.length > 0) {
-        memoryDictCache.set(key, data);
-        writeLocalStorageDictCache(key, data);
-        return data;
-      }
-      if (OFFLINE_STUDY_GLOSSARY[key]) {
-        return OFFLINE_STUDY_GLOSSARY[key];
-      }
-      return {
-        word: data?.word || cleaned,
-        source: data?.source || 'not_found',
-        meanings: [],
-        suggestions: Array.isArray(data?.suggestions) ? data.suggestions : [],
-      };
-    }
-  } catch {
-    // Server unreachable — fall through to direct upstream fallbacks
-  }
-
-  // Fallback 2: direct dictionaryapi.dev lookup (browser-only / server unavailable)
+  // Primary online lookup: direct dictionaryapi.dev lookup (CORS-friendly)
   try {
     const directRes = await fetch(
       `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(key)}`,

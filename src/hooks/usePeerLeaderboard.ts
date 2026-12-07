@@ -193,8 +193,6 @@ export function usePeerLeaderboard(
   dbRef.current = db;
   const planRef = useRef(plan);
   planRef.current = plan;
-  const storageModeRef = useRef(storageMode);
-  storageModeRef.current = storageMode;
   const roomStatsRef = useRef(roomStats);
   roomStatsRef.current = roomStats;
   const prevChatCountRef = useRef(studyRoomChatCount);
@@ -323,40 +321,6 @@ export function usePeerLeaderboard(
           return mergeLeaderboardPeers(filteredPrev, verifiedIdb);
         });
       }
-
-      if (storageMode === 'server') {
-        try {
-          const res = await fetch('/api/leaderboard/peers', { cache: 'no-store' });
-          if (res.ok) {
-            const payload = (await res.json()) as { peers?: SignedLeaderboardPacket[] };
-            const verifiedSrv: SignedLeaderboardPacket[] = [];
-            for (const cand of payload.peers || []) {
-              const check = await verifyLeaderboardPacket(cand);
-              if (!check.valid || !check.packet) continue;
-              const authorized = isLeaderboardPeerAuthorized({
-                pubKey: check.packet.pubKey,
-                selfPubKey: selfPubKeyRef.current,
-                trustedPeerKeys: curTrustedKeys,
-                leaderboardTrustedOnly: curTrustedOnly,
-                activeRoomId: curRoomId,
-                packetRoomIds: peerRoomTagsRef.current[check.packet.pubKey],
-              });
-              if (authorized) {
-                verifiedSrv.push(check.packet);
-              }
-            }
-            if (!cancelled && verifiedSrv.length > 0) {
-              setCachedPeers((prev) => {
-                const merged = mergeLeaderboardPeers(prev, verifiedSrv);
-                void writePeersToIdb(merged, peerRoomTagsRef.current);
-                return merged;
-              });
-            }
-          }
-        } catch {
-          // Offline mode stays functional via IndexedDB
-        }
-      }
     })();
     return () => {
       cancelled = true;
@@ -418,18 +382,6 @@ export function usePeerLeaderboard(
       setCachedPeers(nextList);
       setLastSyncedAt(nowMs());
       void writePeersToIdb(nextList, peerRoomTagsRef.current);
-
-      if (storageModeRef.current === 'server') {
-        try {
-          await fetch('/api/leaderboard/peers', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(pkt),
-          });
-        } catch {
-          // Ignore server persist hiccup while offline
-        }
-      }
       return { ok: true };
     },
     []
@@ -461,18 +413,6 @@ export function usePeerLeaderboard(
       const merged = mergeLeaderboardPeers(cachedPeersRef.current, [pkt]);
       setCachedPeers(merged);
       void writePeersToIdb(merged, peerRoomTagsRef.current);
-
-      if (storageModeRef.current === 'server') {
-        try {
-          await fetch('/api/leaderboard/peers', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(pkt),
-          });
-        } catch {
-          // Offline-safe
-        }
-      }
 
       if (sendPacketRef.current) {
         try {
@@ -626,43 +566,6 @@ export function usePeerLeaderboard(
           requestSyncRef.current({ ts: nowMs() });
         } catch {
           // ignore
-        }
-      }
-      if (storageModeRef.current === 'server') {
-        try {
-          const res = await fetch('/api/leaderboard/peers', { cache: 'no-store' });
-          if (res.ok) {
-            const payload = (await res.json()) as { peers?: SignedLeaderboardPacket[] };
-            const curDb = dbRef.current;
-            const curTrustedKeys = Array.isArray(curDb.trustedPeerKeys)
-              ? curDb.trustedPeerKeys
-              : [];
-            const curTrustedOnly = isLeaderboardTrustedOnly(curDb);
-            const curRoomId = activeGroupRoomIdRef.current;
-            const valid: SignedLeaderboardPacket[] = [];
-            for (const cand of payload.peers || []) {
-              const check = await verifyLeaderboardPacket(cand);
-              if (!check.valid || !check.packet) continue;
-              const authorized = isLeaderboardPeerAuthorized({
-                pubKey: check.packet.pubKey,
-                selfPubKey: selfPubKeyRef.current,
-                trustedPeerKeys: curTrustedKeys,
-                leaderboardTrustedOnly: curTrustedOnly,
-                activeRoomId: curRoomId,
-                packetRoomIds: peerRoomTagsRef.current[check.packet.pubKey],
-              });
-              if (authorized) valid.push(check.packet);
-            }
-            if (valid.length > 0) {
-              setCachedPeers((prev) => {
-                const merged = mergeLeaderboardPeers(prev, valid);
-                void writePeersToIdb(merged, peerRoomTagsRef.current);
-                return merged;
-              });
-            }
-          }
-        } catch {
-          setLastError('Server sync unavailable; using offline peer cache.');
         }
       }
       setLastSyncedAt(nowMs());

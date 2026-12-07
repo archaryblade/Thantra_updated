@@ -203,3 +203,28 @@ export function searchCuratedStudyMusic(query: string): StudyMusicTrack[] {
     .sort((a, b) => b.score - a.score);
   return scored.length > 0 ? scored.map((s) => s.track) : CURATED_STUDY_MUSIC_TRACKS.slice(0, 6);
 }
+
+export async function resolveYouTubeTrackMetadata(
+  rawInput: string
+): Promise<{ title: string; author?: string } | null> {
+  const parsed = parseYouTubeInput(rawInput);
+  if (!parsed || parsed.kind !== 'video') return null;
+  const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(parsed.id)}`;
+  try {
+    const res = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(watchUrl)}`, {
+      signal: AbortSignal.timeout(4000),
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { title?: unknown; author_name?: unknown };
+    const title = typeof data?.title === 'string' ? data.title.trim().slice(0, 120) : '';
+    if (!title) return null;
+    const author =
+      typeof data?.author_name === 'string' && data.author_name.trim()
+        ? data.author_name.trim().slice(0, 60)
+        : undefined;
+    return { title, author };
+  } catch {
+    return null;
+  }
+}

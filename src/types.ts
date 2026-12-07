@@ -982,7 +982,6 @@ export interface WorklogDB {
   soundMuted?: boolean;
   autosaveEnabled?: boolean;
   experimentalFeaturesEnabled?: boolean;
-  easterEggSeen?: boolean;
   portalBookmarks?: Array<{
     id: string;
     label: string;

@@ -27,13 +27,8 @@ import {
   type PlanPortableData,
   type RawSyllabus,
 } from './planImport.ts';
-import {
-  isDoomEasterEggDisabledClient,
-  markDoomEasterEggSeenClient,
-  purgeBrowserDoomCache,
-} from './doomEasterEgg.ts';
 
-export type StorageBackendMode = 'server' | 'browser';
+export type StorageBackendMode = 'browser';
 
 const PREVIEW_STORAGE_KEY = 'thantra_preview_db_v1';
 const AUTOSAVE_BACKUP_KEY = 'thantra_autosave_backup_v1';
@@ -45,8 +40,6 @@ const LEGACY_KEY_MIGRATIONS: ReadonlyArray<[string, string]> = [
   ['learnos_preview_db_v1', PREVIEW_STORAGE_KEY],
   ['learnos_autosave_backup_v1', AUTOSAVE_BACKUP_KEY],
 ];
-
-let lastKnownServerRev = 0;
 
 export interface WorkspaceBootstrapResult {
   db: WorklogDB;
@@ -70,41 +63,6 @@ export type PersistWorkspaceResult =
   | { rev: number; updated: number; mergedDb?: WorklogDB }
   | { conflictStashed: true; serverRev: number; serverDb?: WorklogDB }
   | null;
-
-type FetchJsonResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; kind: 'offline'; error: string }
-  | { ok: false; kind: 'http'; status: number; error: string };
-
-async function fetchJsonResult<T>(url: string, init?: RequestInit): Promise<FetchJsonResult<T>> {
-  try {
-    const res = await fetch(url, init);
-    const ct = res.headers.get('content-type') || '';
-    if (!res.ok) {
-      let detail = `HTTP ${res.status}`;
-      if (ct.includes('application/json')) {
-        try {
-          const body = (await res.json()) as { error?: string };
-          if (body?.error) detail = body.error;
-        } catch {
-          // ignore JSON parse failure on error body
-        }
-      }
-      return { ok: false, kind: 'http', status: res.status, error: detail };
-    }
-    if (!ct.includes('application/json')) {
-      return {
-        ok: false,
-        kind: 'http',
-        status: res.status || 502,
-        error: `Expected JSON response from ${url}, got ${ct || 'unknown content-type'}`,
-      };
-    }
-    return { ok: true, data: (await res.json()) as T };
-  } catch (err) {
-    return { ok: false, kind: 'offline', error: String(err) };
-  }
-}
 
 export type StorageWarningListener = (message: string) => void;
 const storageWarningListeners = new Set<StorageWarningListener>();
@@ -355,26 +313,6 @@ export async function saveTextExport(opts: {
   extensions?: string[];
 }): Promise<'saved' | 'canceled' | 'browser'> {
   if (typeof window !== 'undefined') {
-    const w = window as unknown as {
-      electronFs?: {
-        saveExportFile?: (args: {
-          defaultName: string;
-          content: string;
-          filters?: Array<{ name: string; extensions: string[] }>;
-        }) => Promise<{ saved: boolean; canceled?: boolean; filePath?: string }>;
-      };
-    };
-    if (w.electronFs?.saveExportFile) {
-      const res = await w.electronFs.saveExportFile({
-        defaultName: opts.filename,
-        content: opts.content,
-        filters: opts.extensions
-          ? [{ name: opts.filterName || 'Export File', extensions: opts.extensions }]
-          : undefined,
-      });
-      if (res.canceled) return 'canceled';
-      if (res.saved) return 'saved';
-    }
     const blob = new Blob([opts.content], { type: opts.mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -401,40 +339,12 @@ export function saveLocalBackupSync(db: WorklogDB): void {
   writeLocalStorageDb(AUTOSAVE_BACKUP_KEY, db);
 }
 
-export function flushWorkspaceBeacon(db: WorklogDB, mode: StorageBackendMode): void {
+export function flushWorkspaceBeacon(db: WorklogDB, _mode: StorageBackendMode): void {
   if (!isAutosaveActive(db)) return;
   saveLocalBackupSync(db);
-  if (mode !== 'server' || typeof window === 'undefined') {
-    if (mode === 'browser') {
-      void idbSetJson(PREVIEW_STORAGE_KEY, db);
-      writeLocalStorageDb(PREVIEW_STORAGE_KEY, db);
-    }
-    return;
-  }
-  // Never force-overwrite on unload; if another tab incremented rev, server returns 409 and localStorage preserves our edits.
-  const canSendBeacon = typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function';
-  const targetUrl = '/api/worklog';
-  const payload = JSON.stringify(db);
-  if (canSendBeacon) {
-    try {
-      const blob = new Blob([payload], { type: 'application/json' });
-      if (navigator.sendBeacon(targetUrl, blob)) {
-        return;
-      }
-    } catch {
-      // Fall back to keepalive fetch
-    }
-  }
-  try {
-    void fetch(targetUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: payload,
-      keepalive: true,
-    });
-  } catch {
-    // Best-effort unload flush; localStorage backup already saved synchronously
-  }
+  if (typeof window === 'undefined') return;
+  void idbSetJson(PREVIEW_STORAGE_KEY, db);
+  writeLocalStorageDb(PREVIEW_STORAGE_KEY, db);
 }
 
 function blockProgressRank(b: ScheduleBlock): number {
@@ -687,7 +597,6 @@ export function mergeWorklogConflict(serverDb: WorklogDB, localDb: WorklogDB): W
 
   return {
     ...baseDb,
-    ...(serverDb.easterEggSeen || localDb.easterEggSeen ? { easterEggSeen: true } : {}),
     days: mergedDays,
     theoryUnits: mergeBoolMap(serverDb.theoryUnits, localDb.theoryUnits),
     lessonChecks: mergeBoolMap(serverDb.lessonChecks, localDb.lessonChecks),
@@ -763,134 +672,8 @@ export function mergeWorklogConflict(serverDb: WorklogDB, localDb: WorklogDB): W
   };
 }
 
-function isUntouchedBlankWorkspace(
-  db: WorklogDB,
-  hasCustomPlan?: boolean,
-  hasCustomSyllabus?: boolean
-): boolean {
-  return (
-    Number(db.rev || 1) <= 1 &&
-    !hasCustomPlan &&
-    !hasCustomSyllabus &&
-    !db.academicProfile?.setupCompleted &&
-    !db.userProfile &&
-    Object.keys(db.days || {}).length === 0 &&
-    Object.keys(db.unitMarks || {}).length === 0 &&
-    Object.keys(db.pastPapers || {}).length === 0 &&
-    (db.paperClasses?.length || 0) === 0 &&
-    (db.termTests?.length || 0) === 0
-  );
-}
-
 export async function bootstrapWorkspace(): Promise<WorkspaceBootstrapResult> {
   migrateLegacyLocalStorageKeys();
-
-  const res = await fetchJsonResult<{
-    db: WorklogDB;
-    plan: PlanConfig;
-    syllabusRaw?: unknown;
-    hasCustomPlan?: boolean;
-    hasCustomSyllabus?: boolean;
-    corruptRecoveryPath?: string;
-  }>('/api/bootstrap');
-
-  if (res.ok) {
-    const serverData = res.data;
-    if (!serverData.db || !serverData.plan) {
-      throw new Error('Malformed /api/bootstrap payload from server');
-    }
-    lastKnownServerRev = Math.max(1, Number(serverData.db.rev) || 1);
-    const serverIsUntouchedBlank =
-      isUntouchedBlankWorkspace(
-        serverData.db,
-        serverData.hasCustomPlan,
-        serverData.hasCustomSyllabus
-      ) && !serverData.corruptRecoveryPath;
-
-    if (serverIsUntouchedBlank) {
-      removeLocalStorageKey(PREVIEW_STORAGE_KEY);
-      removeLocalStorageKey(PREVIEW_PLAN_KEY);
-      removeLocalStorageKey(PREVIEW_SYLLABUS_KEY);
-      removeLocalStorageKey(AUTOSAVE_BACKUP_KEY);
-      removeLocalStorageKey(CONFLICT_BACKUP_KEY);
-    }
-
-    const serverAutosaveActive = isAutosaveActive(serverData.db);
-    const localBackup =
-      serverIsUntouchedBlank || !serverAutosaveActive
-        ? null
-        : readLocalStorageDb(AUTOSAVE_BACKUP_KEY);
-    const serverUpdated = Number(serverData.db.updated) || 0;
-    const backupUpdated = Number(localBackup?.updated) || 0;
-
-    const migratedServerDb = migrateToCurrent(serverData.db).raw;
-
-    if (localBackup && backupUpdated > serverUpdated) {
-      const migratedLocal = migrateToCurrent(localBackup).raw;
-      const recovered = sanitizeWorklogDB(migratedLocal, serverData.plan, {
-        preserveRunningTimers: true,
-      });
-      recovered.rev = serverData.db.rev;
-      recovered.updated = backupUpdated;
-      saveLocalBackupSync(recovered);
-      const saved = await persistWorkspaceDb(recovered, 'server');
-      if (saved && 'rev' in saved) {
-        const finalDb = saved.mergedDb || recovered;
-        finalDb.rev = saved.rev;
-        finalDb.updated = saved.updated;
-        saveLocalBackupSync(finalDb);
-        return {
-          db: finalDb,
-          plan: serverData.plan,
-          syllabusRaw: serverData.syllabusRaw ?? null,
-          hasCustomPlan: Boolean(serverData.hasCustomPlan),
-          hasCustomSyllabus: Boolean(serverData.hasCustomSyllabus),
-          mode: 'server',
-          corruptRecoveryPath: serverData.corruptRecoveryPath,
-        };
-      }
-      return {
-        db: recovered,
-        plan: serverData.plan,
-        syllabusRaw: serverData.syllabusRaw ?? null,
-        hasCustomPlan: Boolean(serverData.hasCustomPlan),
-        hasCustomSyllabus: Boolean(serverData.hasCustomSyllabus),
-        mode: 'server',
-        corruptRecoveryPath: serverData.corruptRecoveryPath,
-      };
-    }
-
-    const cleanServerDb = sanitizeWorklogDB(migratedServerDb, serverData.plan, {
-      preserveRunningTimers: true,
-    });
-    if (cleanServerDb.easterEggSeen) {
-      markDoomEasterEggSeenClient();
-    } else if (isDoomEasterEggDisabledClient()) {
-      cleanServerDb.easterEggSeen = true;
-    }
-    if (!serverIsUntouchedBlank && isAutosaveActive(cleanServerDb)) {
-      saveLocalBackupSync(cleanServerDb);
-    } else {
-      clearLocalAutosaveBackup();
-    }
-    return {
-      db: cleanServerDb,
-      plan: serverData.plan,
-      syllabusRaw: serverData.syllabusRaw ?? null,
-      hasCustomPlan: Boolean(serverData.hasCustomPlan),
-      hasCustomSyllabus: Boolean(serverData.hasCustomSyllabus),
-      mode: 'server',
-      corruptRecoveryPath: serverData.corruptRecoveryPath,
-    };
-  }
-
-  // Only downgrade to static browser-only storage when offline or running without backend routes (404/405).
-  // Never silently hide HTTP 500/502/503/401 server errors behind a blank browser workspace.
-  const canFallbackToBrowser =
-    res.kind === 'offline' || (res.kind === 'http' && (res.status === 404 || res.status === 405));
-  if (!canFallbackToBrowser) {
-    throw new Error(`Server bootstrap failed (${res.status}): ${res.error}`);
-  }
 
   const { plan, syllabusRaw, hasCustomPlan, hasCustomSyllabus } =
     await loadBrowserEffectivePlanAsync();
@@ -907,11 +690,6 @@ export async function bootstrapWorkspace(): Promise<WorkspaceBootstrapResult> {
   const chosen = candidates[0] || createEmptyWorklogDb();
   const migratedChosen = migrateToCurrent(chosen).raw;
   const db = sanitizeWorklogDB(migratedChosen, plan, { preserveRunningTimers: true });
-  if (db.easterEggSeen) {
-    markDoomEasterEggSeenClient();
-  } else if (isDoomEasterEggDisabledClient()) {
-    db.easterEggSeen = true;
-  }
   await idbSetJson(PREVIEW_STORAGE_KEY, db);
   if (isAutosaveActive(db)) {
     await idbSetJson(AUTOSAVE_BACKUP_KEY, db);
@@ -921,85 +699,12 @@ export async function bootstrapWorkspace(): Promise<WorkspaceBootstrapResult> {
 
 export async function persistWorkspaceDb(
   nextDb: WorklogDB,
-  mode: StorageBackendMode
+  _mode: StorageBackendMode
 ): Promise<PersistWorkspaceResult> {
   if (isAutosaveActive(nextDb)) {
     saveLocalBackupSync(nextDb);
   } else {
     clearLocalAutosaveBackup();
-  }
-
-  if (mode === 'server') {
-    try {
-      const res = await fetch('/api/worklog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(nextDb),
-      });
-      if (res.ok) {
-        const okData = (await res.json()) as { rev: number; updated: number };
-        lastKnownServerRev = Math.max(lastKnownServerRev, Number(okData.rev) || 1);
-        clearConflictBackup();
-        return okData;
-      }
-      if (res.status === 409) {
-        let serverDb: WorklogDB | undefined;
-        let serverRev = nextDb.rev;
-        try {
-          const conflictBody = (await res.json()) as { rev?: number; db?: WorklogDB };
-          serverDb = conflictBody.db;
-          if (conflictBody.rev) serverRev = conflictBody.rev;
-        } catch {
-          // ignore
-        }
-        if (!serverDb) {
-          const boot = await fetchJsonResult<{ db: WorklogDB }>('/api/bootstrap');
-          if (boot.ok && boot.data?.db) {
-            serverDb = boot.data.db;
-            serverRev = boot.data.db.rev;
-          }
-        }
-        if (serverDb) {
-          writeLocalStorageDb(CONFLICT_BACKUP_KEY, nextDb);
-          const merged = mergeWorklogConflict(serverDb, nextDb);
-          merged.rev = Number(serverDb.rev) || serverRev || 1;
-          const retryRes = await fetch('/api/worklog', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(merged),
-          });
-          if (retryRes.ok) {
-            const retryData = (await retryRes.json()) as { rev: number; updated: number };
-            lastKnownServerRev = Math.max(lastKnownServerRev, Number(retryData.rev) || 1);
-            clearConflictBackup();
-            const synced: WorklogDB = {
-              ...merged,
-              rev: retryData.rev,
-              updated: retryData.updated,
-            };
-            if (isAutosaveActive(synced)) {
-              saveLocalBackupSync(synced);
-            } else {
-              clearLocalAutosaveBackup();
-            }
-            return { rev: retryData.rev, updated: retryData.updated, mergedDb: synced };
-          }
-          return {
-            conflictStashed: true,
-            serverRev: Number(serverDb.rev) || serverRev,
-            serverDb,
-          };
-        }
-        writeLocalStorageDb(CONFLICT_BACKUP_KEY, nextDb);
-        return { conflictStashed: true, serverRev };
-      }
-      // Server returned an error (401/403/404/500) — never silently diverge into browser-storage mode.
-      console.warn(`[storageApi] Server returned HTTP ${res.status} while persisting workspace.`);
-      return null;
-    } catch (err) {
-      console.warn('[storageApi] Failed to persist workspace to server:', err);
-      return null;
-    }
   }
 
   const stamped: WorklogDB = {
@@ -1008,6 +713,7 @@ export async function persistWorkspaceDb(
     updated: nowMs(),
   };
   await idbSetJson(PREVIEW_STORAGE_KEY, stamped);
+  writeLocalStorageDb(PREVIEW_STORAGE_KEY, stamped);
   if (isAutosaveActive(stamped)) {
     await idbSetJson(AUTOSAVE_BACKUP_KEY, stamped);
   } else {
@@ -1017,7 +723,7 @@ export async function persistWorkspaceDb(
 }
 
 export async function resetWorkspaceToBlank(
-  storageMode: StorageBackendMode
+  _storageMode: StorageBackendMode
 ): Promise<Omit<WorkspaceBootstrapResult, 'mode'>> {
   for (const [legacyKey] of LEGACY_KEY_MIGRATIONS) removeLocalStorageKey(legacyKey);
   removeLocalStorageKey(PREVIEW_PLAN_KEY);
@@ -1032,40 +738,10 @@ export async function resetWorkspaceToBlank(
     idbDeleteKey(AUTOSAVE_BACKUP_KEY),
   ]);
 
-  if (storageMode === 'server') {
-    const res = await fetchJsonResult<{
-      db: WorklogDB;
-      plan: PlanConfig;
-      syllabusRaw?: unknown;
-      hasCustomPlan?: boolean;
-      hasCustomSyllabus?: boolean;
-    }>('/api/import', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'reset_blank' }),
-    });
-    if (!res.ok) {
-      throw new Error(`Failed to reset workspace on server: ${res.error}`);
-    }
-    if (res.data?.db && res.data?.plan) {
-      lastKnownServerRev = Math.max(1, Number(res.data.db.rev) || 1);
-      return {
-        db: res.data.db,
-        plan: res.data.plan,
-        syllabusRaw: res.data.syllabusRaw ?? null,
-        hasCustomPlan: Boolean(res.data.hasCustomPlan),
-        hasCustomSyllabus: Boolean(res.data.hasCustomSyllabus),
-      };
-    }
-  }
-
   const blankPlan = createBlankPlanConfig();
   const blankDb = sanitizeWorklogDB(createEmptyWorklogDb(), blankPlan, {
     preserveRunningTimers: false,
   });
-  if (isDoomEasterEggDisabledClient()) {
-    blankDb.easterEggSeen = true;
-  }
   blankDb.rev = 1;
   blankDb.updated = nowMs();
   return {
@@ -1091,25 +767,12 @@ export async function importWorkspaceDb(
   const parsed = parseDataImportJson(data ?? {});
   if (!parsed.ok) return null;
 
-  if (storageMode === 'server') {
-    const res = await fetchJsonResult<{ db: WorklogDB }>('/api/import', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'upload', data: parsed.dbRaw }),
-    });
-    if (res.ok && res.data?.db) {
-      lastKnownServerRev = Math.max(1, Number(res.data.db.rev) || 1);
-      saveLocalBackupSync(res.data.db);
-      return res.data.db;
-    }
-    return null;
-  }
-
   const migratedUpload = migrateToCurrent(parsed.dbRaw).raw;
   const repaired = sanitizeWorklogDB(migratedUpload, plan, { preserveRunningTimers: false });
   repaired.rev = (repaired.rev || 1) + 1;
   repaired.updated = nowMs();
   await idbSetJson(PREVIEW_STORAGE_KEY, repaired);
+  writeLocalStorageDb(PREVIEW_STORAGE_KEY, repaired);
   await idbSetJson(AUTOSAVE_BACKUP_KEY, repaired);
   return repaired;
 }
@@ -1117,7 +780,7 @@ export async function importWorkspaceDb(
 export async function importWorkspacePlanFile(
   raw: unknown,
   curDb: WorklogDB,
-  storageMode: StorageBackendMode
+  _storageMode: StorageBackendMode
 ): Promise<{
   ok: true;
   db: WorklogDB;
@@ -1129,38 +792,9 @@ export async function importWorkspacePlanFile(
   const parsed = parsePlanImportJson(raw);
   if (!parsed.ok) return parsed;
 
-  if (storageMode === 'server') {
-    const res = await fetchJsonResult<{
-      db: WorklogDB;
-      plan: PlanConfig;
-      syllabusRaw?: unknown;
-      hasCustomPlan?: boolean;
-      hasCustomSyllabus?: boolean;
-    }>('/api/import', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'upload_plan', data: raw }),
-    });
-    if (res.ok && res.data?.db && res.data?.plan) {
-      lastKnownServerRev = Math.max(1, Number(res.data.db.rev) || 1);
-      saveLocalBackupSync(res.data.db);
-      return {
-        ok: true,
-        db: res.data.db,
-        plan: res.data.plan,
-        syllabusRaw: res.data.syllabusRaw ?? null,
-        hasCustomPlan: Boolean(res.data.hasCustomPlan),
-        hasCustomSyllabus: Boolean(res.data.hasCustomSyllabus),
-      };
-    }
-    return {
-      ok: false,
-      error: res.ok ? 'Malformed server response' : res.error,
-    };
-  }
-
   const migratedCur = migrateToCurrent(curDb).raw;
   await idbSetJson(PREVIEW_PLAN_KEY, parsed.planRaw);
+  writeLocalStorageJson(PREVIEW_PLAN_KEY, parsed.planRaw);
   const effective = await loadBrowserEffectivePlanAsync();
   const mergedRaw = applyPortablePlanDataToDb(migratedCur, parsed);
   const nextDb = sanitizeWorklogDB(mergedRaw, effective.plan, {
@@ -1169,6 +803,7 @@ export async function importWorkspacePlanFile(
   nextDb.rev = (curDb.rev || 1) + 1;
   nextDb.updated = nowMs();
   await idbSetJson(PREVIEW_STORAGE_KEY, nextDb);
+  writeLocalStorageDb(PREVIEW_STORAGE_KEY, nextDb);
   await idbSetJson(AUTOSAVE_BACKUP_KEY, nextDb);
   return { ok: true, db: nextDb, ...effective };
 }
@@ -1176,7 +811,7 @@ export async function importWorkspacePlanFile(
 export async function importWorkspaceSyllabusFile(
   raw: unknown,
   curDb: WorklogDB,
-  storageMode: StorageBackendMode
+  _storageMode: StorageBackendMode
 ): Promise<{
   ok: true;
   db: WorklogDB;
@@ -1188,41 +823,12 @@ export async function importWorkspaceSyllabusFile(
   const parsed = parseSyllabusImportJson(raw);
   if (!parsed.ok) return parsed;
 
-  if (storageMode === 'server') {
-    const res = await fetchJsonResult<{
-      db: WorklogDB;
-      plan: PlanConfig;
-      syllabusRaw?: unknown;
-      hasCustomPlan?: boolean;
-      hasCustomSyllabus?: boolean;
-    }>('/api/import', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'upload_syllabus', data: raw }),
-    });
-    if (res.ok && res.data?.db && res.data?.plan) {
-      lastKnownServerRev = Math.max(1, Number(res.data.db.rev) || 1);
-      saveLocalBackupSync(res.data.db);
-      return {
-        ok: true,
-        db: res.data.db,
-        plan: res.data.plan,
-        syllabusRaw: res.data.syllabusRaw ?? null,
-        hasCustomPlan: Boolean(res.data.hasCustomPlan),
-        hasCustomSyllabus: Boolean(res.data.hasCustomSyllabus),
-      };
-    }
-    return {
-      ok: false,
-      error: res.ok ? 'Malformed server response' : res.error,
-    };
-  }
-
   const migratedCur = migrateToCurrent(curDb).raw;
-  await idbSetJson(
-    PREVIEW_SYLLABUS_KEY,
-    parsed.directUnits ? { directUnits: parsed.directUnits } : parsed.syllabusRaw || {}
-  );
+  const storedSyl = parsed.directUnits
+    ? { directUnits: parsed.directUnits }
+    : parsed.syllabusRaw || {};
+  await idbSetJson(PREVIEW_SYLLABUS_KEY, storedSyl);
+  writeLocalStorageJson(PREVIEW_SYLLABUS_KEY, storedSyl);
   const effective = await loadBrowserEffectivePlanAsync();
   const nextDb = sanitizeWorklogDB(migratedCur, effective.plan, {
     preserveRunningTimers: false,
@@ -1230,6 +836,7 @@ export async function importWorkspaceSyllabusFile(
   nextDb.rev = (curDb.rev || 1) + 1;
   nextDb.updated = nowMs();
   await idbSetJson(PREVIEW_STORAGE_KEY, nextDb);
+  writeLocalStorageDb(PREVIEW_STORAGE_KEY, nextDb);
   await idbSetJson(AUTOSAVE_BACKUP_KEY, nextDb);
   return { ok: true, db: nextDb, ...effective };
 }
@@ -1237,48 +844,23 @@ export async function importWorkspaceSyllabusFile(
 export async function importWorkspaceSetupFiles(
   bundle: SetupImportBundle,
   curDb: WorklogDB,
-  storageMode: StorageBackendMode
+  _storageMode: StorageBackendMode
 ): Promise<Omit<WorkspaceBootstrapResult, 'mode'>> {
-  if (storageMode === 'server') {
-    const res = await fetchJsonResult<{
-      db: WorklogDB;
-      plan: PlanConfig;
-      syllabusRaw?: unknown;
-      hasCustomPlan?: boolean;
-      hasCustomSyllabus?: boolean;
-    }>('/api/import', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'import_bundle', bundle }),
-    });
-    if (!res.ok) {
-      throw new Error(`Server import failed: ${res.error}`);
-    }
-    if (res.data?.db && res.data?.plan) {
-      lastKnownServerRev = Math.max(1, Number(res.data.db.rev) || 1);
-      saveLocalBackupSync(res.data.db);
-      return {
-        db: res.data.db,
-        plan: res.data.plan,
-        syllabusRaw: res.data.syllabusRaw ?? null,
-        hasCustomPlan: Boolean(res.data.hasCustomPlan),
-        hasCustomSyllabus: Boolean(res.data.hasCustomSyllabus),
-      };
-    }
-    throw new Error('Malformed server import response');
-  }
-
   const migratedCur = migrateToCurrent(curDb).raw;
   const normalizedBundle = bundle.dataRaw
     ? { ...bundle, dataRaw: migrateToCurrent(bundle.dataRaw).raw }
     : bundle;
   if (normalizedBundle.planRaw) {
     await idbSetJson(PREVIEW_PLAN_KEY, normalizedBundle.planRaw);
+    writeLocalStorageJson(PREVIEW_PLAN_KEY, normalizedBundle.planRaw);
   }
   if (normalizedBundle.directUnits && normalizedBundle.directUnits.length > 0) {
-    await idbSetJson(PREVIEW_SYLLABUS_KEY, { directUnits: normalizedBundle.directUnits });
+    const sylObj = { directUnits: normalizedBundle.directUnits };
+    await idbSetJson(PREVIEW_SYLLABUS_KEY, sylObj);
+    writeLocalStorageJson(PREVIEW_SYLLABUS_KEY, sylObj);
   } else if (normalizedBundle.syllabusRaw) {
     await idbSetJson(PREVIEW_SYLLABUS_KEY, normalizedBundle.syllabusRaw);
+    writeLocalStorageJson(PREVIEW_SYLLABUS_KEY, normalizedBundle.syllabusRaw);
   }
 
   const effective = await loadBrowserEffectivePlanAsync();
@@ -1289,6 +871,7 @@ export async function importWorkspaceSetupFiles(
   nextDb.rev = (curDb.rev || 1) + 1;
   nextDb.updated = nowMs();
   await idbSetJson(PREVIEW_STORAGE_KEY, nextDb);
+  writeLocalStorageDb(PREVIEW_STORAGE_KEY, nextDb);
   await idbSetJson(AUTOSAVE_BACKUP_KEY, nextDb);
   return {
     db: nextDb,
@@ -1297,31 +880,4 @@ export async function importWorkspaceSetupFiles(
     hasCustomPlan: effective.hasCustomPlan,
     hasCustomSyllabus: effective.hasCustomSyllabus,
   };
-}
-
-export async function completeDoomEasterEgg(
-  storageMode: StorageBackendMode
-): Promise<{ rev?: number; updated?: number }> {
-  markDoomEasterEggSeenClient();
-  await purgeBrowserDoomCache();
-
-  if (storageMode === 'server') {
-    const res = await fetchJsonResult<{
-      ok: boolean;
-      easterEggSeen: boolean;
-      rev?: number;
-      updated?: number;
-    }>('/api/easter-egg/complete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
-    if (res.ok && res.data) {
-      if (typeof res.data.rev === 'number') {
-        lastKnownServerRev = Math.max(lastKnownServerRev, res.data.rev);
-      }
-      return { rev: res.data.rev, updated: res.data.updated };
-    }
-  }
-  return {};
 }

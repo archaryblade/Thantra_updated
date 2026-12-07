@@ -2821,24 +2821,6 @@ async function main() {
     assert.equal(updatedDb.academicProfile?.syllabusAppliedVersion, LATEST_SYLLABUS_VERSION);
   });
 
-  await test('34. One-time Doom Easter egg flag sanitization and permanent merge preservation', () => {
-    const plan = createBlankPlanConfig();
-    const unseenSanitized = sanitizeWorklogDB(createEmptyWorklogDb(), plan);
-    assert.equal(unseenSanitized.easterEggSeen, undefined);
-
-    const seenSanitized = sanitizeWorklogDB(
-      { ...createEmptyWorklogDb(), easterEggSeen: true },
-      plan
-    );
-    assert.equal(seenSanitized.easterEggSeen, true);
-
-    const mergedFromServer = mergeWorklogConflict(seenSanitized, unseenSanitized);
-    assert.equal(mergedFromServer.easterEggSeen, true);
-
-    const mergedFromLocal = mergeWorklogConflict(unseenSanitized, seenSanitized);
-    assert.equal(mergedFromLocal.easterEggSeen, true);
-  });
-
   await test('35. P2P Leaderboard known-peers-only defaults, SHA-256 room derivation & allowlist gating', async () => {
     const plan = createBlankPlanConfig();
     const blank = createEmptyWorklogDb();
