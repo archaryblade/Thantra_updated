@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Konva from 'konva';
-import { Eye, EyeOff, Plus, RotateCcw } from 'lucide-react';
+import { Eye, EyeOff, Plus, RotateCcw, Scale } from 'lucide-react';
 import type { SimEngineProps } from './types.ts';
 import { useI18n } from '../../../hooks/useI18n.ts';
 import { KonvaCanvas } from '../KonvaStage.tsx';
 import { LabViewportTabs } from '../LabViewportTabs.tsx';
+import { BenchStopwatch } from '../BenchStopwatch.tsx';
+import { TripleBeamBalance } from '../TripleBeamBalance.tsx';
 import {
   createSeededRng,
   quantizeWithNoise,
@@ -65,6 +67,8 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
   const [revealUnknown, setRevealUnknown] = useState(false);
   const [running, setRunning] = useState(true);
   const [releaseDeg, setReleaseDeg] = useState(8);
+  const [showBalance, setShowBalance] = useState(false);
+  const [timedT20Sec, setTimedT20Sec] = useState<number | null>(null);
 
   const attemptSeed = benchState?.attemptSeed ?? 55;
   const knownMassG = Number(practical.simParams.knownMassG || 100);
@@ -91,6 +95,8 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
     setGravityG(Number(practical.simParams.g || 9.78));
     setSpringKVal(Number(practical.simParams.k || 24.5));
     setYoungGpaVal(Number(practical.simParams.trueYGpa || 200));
+    setShowBalance(false);
+    setTimedT20Sec(null);
   }, [practical.id, practical.simParams, resetSignal]);
 
   useEffect(() => {
@@ -297,16 +303,30 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
         typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-      // Dark lab stage background
+      // Studio dark slate lab wall + grounded wooden workbench surface
       const bg = new Konva.Rect({
         x: 0,
         y: 0,
         width: 540,
-        height: 240,
-        fill: '#060c1a',
-        cornerRadius: 8,
+        height: 204,
+        fill: '#0b1220',
+        cornerRadius: [8, 8, 0, 0],
       });
-      layer.add(bg);
+      const benchWood = new Konva.Rect({
+        x: 0,
+        y: 204,
+        width: 540,
+        height: 36,
+        fill: '#78350f',
+        opacity: 0.72,
+        cornerRadius: [0, 0, 8, 8],
+      });
+      const benchEdge = new Konva.Line({
+        points: [0, 204, 540, 204],
+        stroke: '#d97706',
+        strokeWidth: 2,
+      });
+      layer.add(bg, benchWood, benchEdge);
 
       const setCursor = (c: string) => {
         stage.container().style.cursor = c;
@@ -1076,9 +1096,13 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
     } else if (mode === 'moments') {
       onCaptureRow({ x: xCm, y: Number(yCm.toFixed(2)) });
     } else if (mode === 'pendulum') {
-      onCaptureRow({ l: pendLenM, t20: computed.t20 ?? 28, T2: computed.T2 ?? 2 });
+      const t20Used = timedT20Sec ?? computed.t20 ?? 28;
+      const tSingle = t20Used / 20;
+      onCaptureRow({ l: pendLenM, t20: Number(t20Used.toFixed(2)), T2: Number((tSingle * tSingle).toFixed(3)) });
     } else if (mode === 'spring') {
-      onCaptureRow({ m: springMassKg, t20: computed.t20 ?? 10, T2: computed.T2 ?? 0.25 });
+      const t20Used = timedT20Sec ?? computed.t20 ?? 10;
+      const tSingle = t20Used / 20;
+      onCaptureRow({ m: springMassKg, t20: Number(t20Used.toFixed(2)), T2: Number((tSingle * tSingle).toFixed(3)) });
     } else {
       onCaptureRow({ M: youngLoadKg, e: computed.extMm ?? 0.5 });
     }
@@ -1303,12 +1327,50 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
         )}
       </div>
 
+      {/* Studio Bench Stopwatch for Timing Oscillations (Pendulum / Helical Spring) */}
+      {(mode === 'pendulum' || mode === 'spring') && (
+        <BenchStopwatch
+          cyclePeriodSec={computed.T}
+          targetCycles={20}
+          onCaptureTime={(sec, cyc) => {
+            const normalized20 = cyc > 0 ? Number(((sec / cyc) * 20).toFixed(2)) : sec;
+            setTimedT20Sec(normalized20);
+            onSetInteraction?.('interacted', true);
+          }}
+        />
+      )}
+
+      {/* Optional Triple-Beam Balance Verification for Unknown Mass (Moments / Parallelogram) */}
+      {(mode === 'moments' || mode === 'parallelogram') && showBalance && (
+        <TripleBeamBalance
+          targetMassG={mode === 'moments' ? momentsUnknownG : paraUnknownG}
+          panItemKind="solid"
+          panItemLabel={isSi ? 'නොදන්නා භාරය W' : 'Unknown Specimen W'}
+        />
+      )}
+
       {/* Unified Theme-Safe Action Buttons */}
       <div className="flex flex-wrap items-center gap-2">
         <LabButton variant="primary" onClick={handleCapture}>
           <Plus className="h-3.5 w-3.5" />
           {t('lab.recordReading')}
+          {timedT20Sec !== null && (mode === 'pendulum' || mode === 'spring')
+            ? ` (${timedT20Sec.toFixed(1)}s)`
+            : ''}
         </LabButton>
+
+        {(mode === 'moments' || mode === 'parallelogram') && (
+          <LabButton
+            size="xs"
+            variant={showBalance ? 'active' : 'secondary'}
+            onClick={() => setShowBalance((b) => !b)}
+          >
+            <Scale className="h-3.5 w-3.5" />
+            {showBalance
+              ? isSi ? 'තුලාව සඟවන්න' : 'Hide Balance'
+              : isSi ? 'තුලාවෙන් බර කිරන්න' : 'Check Mass on Balance'}
+          </LabButton>
+        )}
 
         {mode === 'moments' && (
           <>

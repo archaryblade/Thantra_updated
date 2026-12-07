@@ -50,6 +50,7 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
   const [running, setRunning] = useState(true);
   const [flowPhase, setFlowPhase] = useState(0);
   const [smoothGalv, setSmoothGalv] = useState(0);
+  const [keyClosed, setKeyClosed] = useState(true);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragTargetRef = useRef<null | 'jockey' | 'drive'>(null);
@@ -74,6 +75,7 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
     setKneeOverride(Number(practical.simParams.kneeV || 0.68));
     setBetaOverride(Number(practical.simParams.beta || 140));
     setRunning(true);
+    setKeyClosed(true);
   }, [practical.id, practical.simParams, resetSignal]);
 
   const emfV = emfOverride;
@@ -160,8 +162,9 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
     inX2,
   ]);
 
-  const targetGalvRef = useRef(res.galvMa ?? 0);
-  targetGalvRef.current = res.galvMa ?? 0;
+  const effectiveGalv = keyClosed ? (res.galvMa ?? 0) : 0;
+  const targetGalvRef = useRef(effectiveGalv);
+  targetGalvRef.current = effectiveGalv;
 
   useLabRaf(running || Math.abs((res.galvMa ?? 0) - smoothGalv) > 0.01, (dt) => {
     if (runningRef.current) {
@@ -432,6 +435,11 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
         >
+          {/* Studio Slate Wall + Wooden Lab Benchtop */}
+          <rect x="0" y="0" width="540" height="172" fill="#0b1220" />
+          <rect x="0" y="172" width="540" height="33" fill="#78350f" fillOpacity="0.6" />
+          <line x1="0" y1="172" x2="540" y2="172" stroke="#d97706" strokeWidth="2" />
+
           {mode === 'logic_gates' ? (
             <>
               <line x1="60" y1="30" x2="480" y2="30" stroke="#ef4444" strokeOpacity="0.45" strokeWidth="2" />
@@ -487,7 +495,7 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
           ) : (
             <>
               <rect x="65" y="34" width="410" height="128" rx="8" fill="none" stroke="#475569" strokeWidth="2" />
-              {[0, 1, 2, 3].map((idx) => {
+              {keyClosed && [0, 1, 2, 3].map((idx) => {
                 const offset = (flowPhase + idx * 0.25) % 1;
                 const cx = 85 + offset * 370;
                 return <circle key={idx} cx={cx} cy="34" r="2.6" fill="#38bdf8" fillOpacity="0.7" />;
@@ -764,6 +772,20 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
           <Plus className="h-3.5 w-3.5" />
           {t('lab.recordReading')}
         </LabButton>
+        {mode !== 'logic_gates' && (
+          <LabButton
+            size="xs"
+            variant={keyClosed ? 'emerald' : 'amber'}
+            onClick={() => {
+              setKeyClosed((k) => !k);
+              onSetInteraction?.('interacted', true);
+            }}
+          >
+            {keyClosed
+              ? isSi ? 'යතුර K: සංවෘතයි' : 'Tap Key K: CLOSED'
+              : isSi ? 'යතුර K: විවෘතයි' : 'Tap Key K: OPEN'}
+          </LabButton>
+        )}
         {(mode === 'metre_bridge' || mode === 'potentiometer_emf' || mode === 'potentiometer_r') && (
           <LabButton variant="emerald" onClick={() => setJockeyCm(res.exactL ?? 50)}>
             {isSi ? `ශූන්‍ය ලක්ෂ්‍යයට (${res.exactL} cm)` : `Snap to Null Point (${res.exactL} cm)`}

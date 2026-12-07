@@ -174,10 +174,10 @@ export const LabView: React.FC<LabViewProps> = ({
     const unitTitleLocalized = getLocalizedUnitTitle(activePractical.unitTitle, lang);
 
     return (
-      <div className="space-y-2.5">
+      <div className="flex w-full flex-col gap-2">
         {/* Compact Top Breadcrumb & Completion Bar */}
-        <div className="glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-2">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <LabButton
               variant="secondary"
               size="xs"
@@ -188,14 +188,14 @@ export const LabView: React.FC<LabViewProps> = ({
               {t('lab.backToCatalog')}
             </LabButton>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="flex items-center gap-2 font-mono text-[10.5px] text-slate-500 dark:text-slate-400">
                 <span>{activePractical.numberLabel}</span>
                 <span>·</span>
-                <span>
+                <span className="truncate">
                   {activePractical.unitCode}: {unitTitleLocalized}
                 </span>
               </div>
-              <h2 className="truncate text-sm font-bold text-slate-900 dark:text-white sm:text-base">
+              <h2 className="truncate text-sm font-bold text-slate-900 dark:text-white">
                 {displayTitle}
               </h2>
             </div>
@@ -215,7 +215,7 @@ export const LabView: React.FC<LabViewProps> = ({
           </button>
         </div>
 
-        {/* 3-Pane Side-by-Side Workbench: Left Apparatus Box | Center Sim Bench | Right Dock (Procedure / Data & Graph / Guide) */}
+        {/* Full-Viewport Workbench: Collapsible Apparatus Box | Full-Scale Konva/Sim Bench | Collapsible Coach & Data Dock */}
         <LabWorkbenchShell
           practical={activePractical}
           rows={currentRows}

@@ -43,6 +43,8 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
   const [firstPinMm, setFirstPinMm] = useState<number>(24.12);
   const [blockIndexMm, setBlockIndexMm] = useState<number>(1.52);
   const [isDragging, setIsDragging] = useState(false);
+  const [specimenKind, setSpecimenKind] = useState<'cylinder' | 'tube' | 'wire' | 'slide' | 'sphere' | 'watch_glass'>('tube');
+  const [blindScale, setBlindScale] = useState(false);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragActiveRef = useRef(false);
@@ -59,7 +61,9 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
     setSpheroA(40);
     setFirstPinMm(24.12);
     setBlockIndexMm(1.52);
-  }, [practical.id, practical.simParams.defaultValMm, resetSignal]);
+    setSpecimenKind(mode === 'micrometer' ? 'wire' : mode === 'spherometer' ? 'watch_glass' : 'tube');
+    setBlindScale(false);
+  }, [practical.id, practical.simParams.defaultValMm, resetSignal, mode]);
 
   useEffect(() => {
     onSetInteractions?.({
@@ -206,6 +210,7 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
           onSelect: () => {
             setTrueValMm(21.4);
             setZeroErrorMm(0);
+            setSpecimenKind('tube');
           },
         },
         {
@@ -216,6 +221,7 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
           onSelect: () => {
             setTrueValMm(16.8);
             setZeroErrorMm(0.2);
+            setSpecimenKind('tube');
           },
         },
         {
@@ -226,6 +232,7 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
           onSelect: () => {
             setTrueValMm(34.6);
             setZeroErrorMm(-0.2);
+            setSpecimenKind('cylinder');
           },
         },
       ];
@@ -240,6 +247,7 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
           onSelect: () => {
             setTrueValMm(0.91);
             setZeroErrorMm(0);
+            setSpecimenKind('wire');
           },
         },
         {
@@ -250,6 +258,7 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
           onSelect: () => {
             setTrueValMm(1.24);
             setZeroErrorMm(0.03);
+            setSpecimenKind('slide');
           },
         },
         {
@@ -260,6 +269,7 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
           onSelect: () => {
             setTrueValMm(6.35);
             setZeroErrorMm(0);
+            setSpecimenKind('sphere');
           },
         },
       ];
@@ -395,21 +405,56 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
           >
+            {/* Studio Wall & Oak Workbench Surface */}
+            <rect x="0" y="0" width="600" height="154" fill="#0b1220" />
+            <rect x="0" y="154" width="600" height="36" fill="#78350f" fillOpacity="0.65" />
+            <line x1="0" y1="154" x2="600" y2="154" stroke="#d97706" strokeWidth="2" />
+
             <rect x="34" y="54" width="335" height="36" rx="3" fill="#334155" stroke="#64748b" />
             <polygon points="34,54 34,148 54,132 54,90" fill="#475569" stroke="#94a3b8" />
             <polygon points="34,54 34,26 48,38 48,54" fill="#475569" stroke="#94a3b8" />
 
             {visualObserved > 0.5 && (
-              <rect
-                x="54"
-                y="98"
-                width={Math.max(4, vernierShiftPx)}
-                height="32"
-                rx="3"
-                fill="#0284c7"
-                fillOpacity="0.65"
-                stroke="#38bdf8"
-              />
+              specimenKind === 'cylinder' ? (
+                <g>
+                  <rect
+                    x="54"
+                    y="98"
+                    width={Math.max(4, vernierShiftPx)}
+                    height="32"
+                    rx="3"
+                    fill="#b45309"
+                    fillOpacity="0.82"
+                    stroke="#fbbf24"
+                  />
+                  <line x1="54" y1="106" x2={54 + Math.max(4, vernierShiftPx)} y2="106" stroke="#fde68a" strokeOpacity="0.35" strokeWidth="2" />
+                </g>
+              ) : (
+                <g>
+                  <rect
+                    x="54"
+                    y="98"
+                    width={Math.max(4, vernierShiftPx)}
+                    height="32"
+                    rx="3"
+                    fill="#0284c7"
+                    fillOpacity="0.52"
+                    stroke="#38bdf8"
+                  />
+                  {vernierShiftPx > 14 && (
+                    <rect
+                      x="60"
+                      y="102"
+                      width={Math.max(2, vernierShiftPx - 12)}
+                      height="24"
+                      rx="2"
+                      fill="#0b1220"
+                      stroke="#7dd3fc"
+                      strokeOpacity="0.45"
+                    />
+                  )}
+                </g>
+              )
             )}
 
             {Array.from({ length: 61 }).map((_, mm) => {
@@ -510,6 +555,11 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
           >
+            {/* Studio Wall & Oak Workbench Surface */}
+            <rect x="0" y="0" width="600" height="154" fill="#0b1220" />
+            <rect x="0" y="154" width="600" height="36" fill="#78350f" fillOpacity="0.65" />
+            <line x1="0" y1="154" x2="600" y2="154" stroke="#d97706" strokeWidth="2" />
+
             {mode === 'micrometer' ? (
               <>
                 <path
@@ -518,15 +568,36 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
                   stroke="#94a3b8"
                 />
                 <rect x="58" y="71" width="22" height="18" fill="#64748b" stroke="#cbd5e1" />
-                <rect
-                  x="80"
-                  y="72"
-                  width={Math.max(4, micrometerShiftPx * 0.65)}
-                  height="16"
-                  fill="#0284c7"
-                  fillOpacity="0.7"
-                  stroke="#38bdf8"
-                />
+                {specimenKind === 'sphere' ? (
+                  <circle
+                    cx={80 + Math.max(4, micrometerShiftPx * 0.32)}
+                    cy="80"
+                    r={Math.max(4, Math.min(18, micrometerShiftPx * 0.32))}
+                    fill="#94a3b8"
+                    stroke="#e2e8f0"
+                    strokeWidth="1.5"
+                  />
+                ) : specimenKind === 'wire' ? (
+                  <rect
+                    x="80"
+                    y="75"
+                    width={Math.max(3, micrometerShiftPx * 0.65)}
+                    height="10"
+                    rx="3"
+                    fill="#d97706"
+                    stroke="#fbbf24"
+                  />
+                ) : (
+                  <rect
+                    x="80"
+                    y="68"
+                    width={Math.max(4, micrometerShiftPx * 0.65)}
+                    height="24"
+                    fill="#0284c7"
+                    fillOpacity="0.58"
+                    stroke="#7dd3fc"
+                  />
+                )}
                 <rect x={80 + micrometerShiftPx * 0.65} y="74" width={190 - micrometerShiftPx * 0.65} height="12" fill="#94a3b8" />
                 <rect x="188" y="61" width="120" height="38" rx="2" fill="#1e293b" stroke="#64748b" />
                 <line x1="194" y1="80" x2="308" y2="80" stroke="#38bdf8" strokeWidth="1.3" />
@@ -624,6 +695,11 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
           >
+            {/* Studio Wall & Oak Workbench Surface */}
+            <rect x="0" y="0" width="600" height="154" fill="#0b1220" />
+            <rect x="0" y="154" width="600" height="36" fill="#78350f" fillOpacity="0.65" />
+            <line x1="0" y1="154" x2="600" y2="154" stroke="#d97706" strokeWidth="2" />
+
             <rect x="40" y="138" width="300" height="14" rx="2" fill="#475569" stroke="#94a3b8" />
             {mode === 'refractive_microscope' ? (
               <>
@@ -815,34 +891,49 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
         )}
       </div>
 
-      {/* Reusable High-Contrast Scale Loupe with Optional Reading Check */}
-      <ScaleLoupe
-        kind={
-          (mode === 'vernier'
-            ? 'vernier'
-            : mode === 'micrometer'
-              ? 'micrometer'
-              : mode === 'spherometer'
-                ? 'spherometer'
-                : 'travelling_microscope') as ScaleLoupeKind
-        }
-        value={readout.raw}
-        unit="mm"
-        leastCount={mode === 'vernier' ? 0.1 : 0.01}
-        zeroError={zeroErrorMm}
-        stepUnit={mode === 'vernier' ? 0.1 : 0.01}
-        onNudgeStep={
-          mode === 'refractive_microscope'
-            ? undefined
-            : (delta) => {
-                setTrueValMm((v) => clamp(Number((v + delta).toFixed(mode === 'vernier' ? 1 : 2)), 0, maxMm));
-                onSetInteraction?.('interacted', true);
-              }
-        }
-        enableReadingCheck
-        onReadingVerified={() => onSetInteraction?.('interacted', true)}
-        verifyLabel={isSi ? 'ඔබ කියවූ මූලික පාඨාංකය (mm):' : 'Check scale reading (mm):'}
-      />
+      {/* Reusable High-Contrast Scale Loupe with Optional Blind Scale-Reading Practice */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-end">
+          <LabButton
+            size="xs"
+            variant={blindScale ? 'amber' : 'secondary'}
+            onClick={() => setBlindScale((b) => !b)}
+          >
+            <Eye className="h-3 w-3" />
+            {blindScale
+              ? isSi ? 'අභියෝග මාදිලිය: සක්‍රීයයි' : 'Blind Scale Read: ON'
+              : isSi ? 'මමම පරිමාණය කියවමි' : 'Practice Reading Without Hint'}
+          </LabButton>
+        </div>
+        <ScaleLoupe
+          kind={
+            (mode === 'vernier'
+              ? 'vernier'
+              : mode === 'micrometer'
+                ? 'micrometer'
+                : mode === 'spherometer'
+                  ? 'spherometer'
+                  : 'travelling_microscope') as ScaleLoupeKind
+          }
+          value={readout.raw}
+          unit="mm"
+          leastCount={mode === 'vernier' ? 0.1 : 0.01}
+          zeroError={zeroErrorMm}
+          blindReadout={blindScale}
+          stepUnit={mode === 'vernier' ? 0.1 : 0.01}
+          onNudgeStep={
+            mode === 'refractive_microscope'
+              ? undefined
+              : (delta) => {
+                  setTrueValMm((v) => clamp(Number((v + delta).toFixed(mode === 'vernier' ? 1 : 2)), 0, maxMm));
+                  onSetInteraction?.('interacted', true);
+                }
+          }
+          enableReadingCheck
+          onReadingVerified={() => onSetInteraction?.('interacted', true)}
+          verifyLabel={isSi ? 'ඔබ කියවූ මූලික පාඨාංකය (mm):' : 'Check scale reading (mm):'}
+        />
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <LabButton variant="primary" onClick={handleCapture}>

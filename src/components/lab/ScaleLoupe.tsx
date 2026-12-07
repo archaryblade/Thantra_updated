@@ -30,6 +30,10 @@ export interface ScaleLoupeProps {
   enableReadingCheck?: boolean;
   onReadingVerified?: (enteredVal: number) => void;
   verifyLabel?: string;
+  /** Optional thermometer / scale range label e.g. "(0-50) °C" */
+  rangeLabel?: string;
+  /** When true, masks the numeric digital answer inside the loupe until verified or toggled */
+  blindReadout?: boolean;
   className?: string;
 }
 
@@ -47,12 +51,19 @@ export const ScaleLoupe: React.FC<ScaleLoupeProps> = ({
   enableReadingCheck = false,
   onReadingVerified,
   verifyLabel,
+  rangeLabel,
+  blindReadout = false,
   className = '',
 }) => {
   const { lang } = useI18n();
   const isSi = lang === 'si';
   const [entryText, setEntryText] = useState('');
   const [checkFeedback, setCheckFeedback] = useState<'idle' | 'ok' | 'mismatch'>('idle');
+  const [revealDigital, setRevealDigital] = useState(!blindReadout);
+
+  useEffect(() => {
+    setRevealDigital(!blindReadout);
+  }, [blindReadout]);
 
   const decimals = Math.max(0, Math.ceil(-Math.log10(Math.max(1e-6, leastCount))));
 
@@ -114,11 +125,29 @@ export const ScaleLoupe: React.FC<ScaleLoupeProps> = ({
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
           <Eye className="h-3.5 w-3.5 text-sky-500" />
           <span>{title || defaultTitle}</span>
+          {rangeLabel && (
+            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] text-sky-700 dark:text-sky-300">
+              {rangeLabel}
+            </span>
+          )}
         </div>
-        <span className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-          LC = {leastCount} {unit}
-          {zeroError !== 0 ? ` · ZE = ${zeroError > 0 ? `+${zeroError}` : zeroError} ${unit}` : ''}
-        </span>
+        <div className="flex items-center gap-2">
+          {blindReadout && (
+            <button
+              type="button"
+              onClick={() => setRevealDigital((r) => !r)}
+              className="rounded border border-slate-300/70 bg-slate-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-700 hover:bg-slate-500/20 dark:border-white/15 dark:text-slate-300"
+            >
+              {revealDigital
+                ? isSi ? 'අගය සඟවන්න' : 'Hide Hint'
+                : isSi ? 'අගය පෙන්වන්න' : 'Show Hint'}
+            </button>
+          )}
+          <span className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+            LC = {leastCount} {unit}
+            {zeroError !== 0 ? ` · ZE = ${zeroError > 0 ? `+${zeroError}` : zeroError} ${unit}` : ''}
+          </span>
+        </div>
       </div>
 
       {/* High-contrast dark optical lens stage + optional fine < / > steppers */}
@@ -207,7 +236,9 @@ export const ScaleLoupe: React.FC<ScaleLoupeProps> = ({
                   fill={hasParallax ? '#fbbf24' : '#34d399'}
                   className="font-mono text-[15px] font-bold tabular-nums"
                 >
-                  {apparentVal.toFixed(decimals)} {unit}
+                  {revealDigital || checkFeedback === 'ok'
+                    ? `${apparentVal.toFixed(decimals)} ${unit}`
+                    : `??.? ${unit}`}
                 </text>
                 <text x="170" y="82" fill="#7dd3fc" className="font-mono text-[9px]">
                   {hasParallax
@@ -270,7 +301,9 @@ export const ScaleLoupe: React.FC<ScaleLoupeProps> = ({
                 {kind === 'vernier' || kind === 'travelling_microscope' ? 'VSR' : 'CSR'} = {subDiv} × {leastCount}
               </text>
               <text x="200" y="76" fill="#ffffff" className="font-mono text-[13px] font-bold tabular-nums">
-                {apparentVal.toFixed(decimals)} {unit}
+                {revealDigital || checkFeedback === 'ok'
+                  ? `${apparentVal.toFixed(decimals)} ${unit}`
+                  : `??.? ${unit}`}
               </text>
             </>
           )}

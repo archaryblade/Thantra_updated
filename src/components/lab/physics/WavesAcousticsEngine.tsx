@@ -38,6 +38,7 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
   const [audioOn, setAudioOn] = useState(false);
   const [running, setRunning] = useState(true);
   const [phase, setPhase] = useState(0);
+  const [strikePulse, setStrikePulse] = useState(0);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragActiveRef = useRef(false);
@@ -63,6 +64,7 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
 
   useLabRaf(running, (dt) => {
     setPhase((p) => (p + dt * 15) % (Math.PI * 2));
+    setStrikePulse((s) => (s > 0.01 ? Math.max(0, s - dt * 1.4) : 0));
   });
 
   const currentFreq = mode === 'resonance_one' ? singleForkHz : mode === 'sonometer_mass' ? targetFreq : forkHz;
@@ -355,6 +357,11 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
               <stop offset="100%" stopColor="#0f172a" stopOpacity="0.55" />
             </linearGradient>
           </defs>
+          {/* Studio Slate Wall + Wooden Lab Benchtop */}
+          <rect x="0" y="0" width="520" height="164" fill="#0b1220" />
+          <rect x="0" y="164" width="520" height="31" fill="#78350f" fillOpacity="0.65" />
+          <line x1="0" y1="164" x2="520" y2="164" stroke="#d97706" strokeWidth="2" />
+
           {isSonometer ? (
             <>
               <rect x="60" y="120" width="380" height="45" rx="4" fill="url(#wavWoodGrad)" stroke="#d97706" strokeWidth="1.5" />
@@ -376,9 +383,9 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
               <polygon points="85,120 97,120 91,106" fill="#e2e8f0" />
               {(() => {
                 const bx = Math.min(410, 91 + bridgeLcm * 7.5);
-                const amp = resInfo.resonant ? 14 * Math.sin(phase * 3) : 3 * Math.sin(phase);
+                const amp = (resInfo.resonant ? 14 : 3 + strikePulse * 7) * Math.sin(phase * (resInfo.resonant ? 3 : 1));
                 const midX = (91 + bx) / 2;
-                const riderJumpY = resInfo.resonant ? -Math.abs(Math.sin(phase * 2)) * 26 : 0;
+                const riderJumpY = resInfo.resonant ? -Math.abs(Math.sin(phase * 2)) * 26 : -strikePulse * 6;
                 return (
                   <g>
                     <g className="cursor-ew-resize" onPointerDown={handlePointerDown}>
@@ -434,11 +441,22 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
                 <circle cx="282" cy={30 + Math.min(138, tubeLenCm * 2.2)} r="5" fill="#38bdf8" />
               </g>
               <path
-                d={`M 254 30 Q ${254 + (resInfo.resonant ? 14 : 5) * Math.sin(phase * 2)} ${30 + Math.min(138, tubeLenCm * 2.2) * 0.5} 254 ${30 + Math.min(138, tubeLenCm * 2.2)}`}
+                d={`M 254 30 Q ${254 + (resInfo.resonant ? 14 : 5 + strikePulse * 8) * Math.sin(phase * 2)} ${30 + Math.min(138, tubeLenCm * 2.2) * 0.5} 254 ${30 + Math.min(138, tubeLenCm * 2.2)}`}
                 fill="none"
                 stroke={resInfo.resonant ? '#34d399' : '#38bdf8'}
                 strokeWidth="2"
               />
+              {strikePulse > 0.05 && (
+                <circle
+                  cx="254"
+                  cy="16"
+                  r={14 + (1 - strikePulse) * 26}
+                  fill="none"
+                  stroke="#fbbf24"
+                  strokeOpacity={strikePulse}
+                  strokeWidth="1.8"
+                />
+              )}
               <path d="M 244 10 L 244 22 Q 254 26 264 22 L 264 10" fill="none" stroke="#f59e0b" strokeWidth="3" />
               <text x="296" y="100" fill="#7dd3fc" className="font-mono text-xs tabular-nums">
                 l = {tubeLenCm.toFixed(1)} cm
@@ -567,6 +585,16 @@ export const WavesAcousticsEngine: React.FC<SimEngineProps> = ({
         <LabButton onClick={() => setRunning((r) => !r)}>
           {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
           {running ? t('lab.pauseWave') : t('lab.resumeWave')}
+        </LabButton>
+        <LabButton
+          variant="amber"
+          onClick={() => {
+            setStrikePulse(1);
+            setRunning(true);
+            onSetInteraction?.('interacted', true);
+          }}
+        >
+          {isSi ? 'සරසුලට පහර දෙන්න' : 'Strike Tuning Fork'}
         </LabButton>
         <LabButton variant={audioOn ? 'active' : 'secondary'} onClick={() => setAudioOn((v) => !v)}>
           {audioOn ? <Volume2 className="h-3.5 w-3.5 text-emerald-400" /> : <VolumeX className="h-3.5 w-3.5" />}

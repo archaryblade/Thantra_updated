@@ -38,7 +38,7 @@ function inferIconKind(raw: string, engine: string): ApparatusIconKind {
   if (/(wooden block|pvc|hollow cylinder|metal sphere|copper wire|steel ball|brass pieces|slide|paper sheets|bob|ribbon|bottle|nail)/.test(s)) {
     return 'specimen';
   }
-  if (/(vernier|micrometer|spherometer|microscope|ruler|metre rule|scale|tape|pin|gauge|manometer|protractor|plumb|fiducial)/.test(s)) {
+  if (/(vernier|micrometer|spherometer|microscope|ruler|metre rule|scale|tape|\bpin\b|pins|gauge|manometer|protractor|plumb|fiducial)/.test(s)) {
     return 'gauge';
   }
   if (/(prism|lens|spectrometer|mirror|glass block|glass slab|glass plate|cobalt|ray|lamp|crosshair|partition|lycopodium)/.test(s)) {
@@ -47,12 +47,12 @@ function inferIconKind(raw: string, engine: string): ApparatusIconKind {
   if (/(bunsen|burner|spirit lamp|heater|steam|crucible|flame|boiler)/.test(s)) return 'burner';
   if (/(balance|weight|mass|hanger|rider|load|lead shots)/.test(s)) return 'balance';
   if (/(thermometer|calorimeter|bath|ice|copper bar|jacket|ether|cooling|polystyrene)/.test(s)) return 'thermal';
-  if (/(cell|battery|voltmeter|ammeter|galvanometer|jockey|bridge|diode|transistor|gate|ic|74|coil|rheostat|magnet|cathode|electrode|wire|breadboard|potentiometer|switch|resistor|led|supply|accumulator)/.test(s)) {
-    return 'electric';
-  }
-  if (/(stand|clamp|pulley|pendulum|spring|bosshead|tripod|board|sonometer|cork|frame|wedge)/.test(s)) return 'stand';
-  if (/(hcl|naoh|kmno4|acid|solution|salt|reagent|phenolphthalein|starch|ether|ethanol|oil|water|indicator|litmus|sample|cuso4|nacl|methanol|ki|mncl2|h2so4|kcl|brine|agar)/.test(s)) {
+  if (/(sonometer|tuning fork|stand|clamp|pulley|pendulum|spring|bosshead|tripod|board|cork|frame|wedge)/.test(s)) return 'stand';
+  if (/(hcl|naoh|kmno4|\bacid\b|acidic|solution|salt|reagent|phenolphthalein|starch|ether|ethanol|oil|water|indicator|litmus|sample|cuso4|nacl|methanol|ki|mncl2|h2so4|kcl|brine|agar)/.test(s)) {
     return 'chemical';
+  }
+  if (/(\bcell\b|battery|voltmeter|ammeter|milliammeter|microammeter|galvanometer|jockey|bridge|diode|transistor|gate|\bic\b|ics\b|740\d|743\d|748\d|coil|rheostat|magnet|cathode|electrode|breadboard|potentiometer|switch|\bresistor\b|\bled\b|supply|accumulator|\bwire\b)/.test(s)) {
+    return 'electric';
   }
   if (engine === 'optics_ray') return 'optics';
   if (engine === 'electricity_logic') return 'electric';

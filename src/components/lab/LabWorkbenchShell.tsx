@@ -1,42 +1,32 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Collapsible, Tabs } from 'radix-ui';
+import { motion } from 'motion/react';
 import {
   AlertTriangle,
   BookOpen,
-  Box,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Circle,
   ClipboardCheck,
-  Compass,
   Database,
-  Flame,
-  FlaskConical,
-  Gauge,
   HelpCircle,
-  Icon,
+  Layers,
   Lock,
+  MapPin,
+  MonitorPlay,
   PackageCheck,
   Plus,
   RotateCcw,
-  Scale,
   ShieldAlert,
   SkipForward,
   Sparkles,
   Table2,
-  Thermometer,
-  Timer,
   Trash2,
-  Wrench,
-  Zap,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { flaskConicalTitration } from '@lucide/lab';
 import type { LabPractical } from '../../lib/labTypes.ts';
-import type { ApparatusIconKind } from '../../lib/labWorkbenchData.ts';
 import { getLocalizedPractical } from '../../lib/labCatalogSi.ts';
 import {
   getWorkbenchDef,
@@ -48,6 +38,8 @@ import {
 import { useI18n } from '../../hooks/useI18n.ts';
 import { MathText } from '../MathText.tsx';
 import { AppDialog, AppPopover } from '../ui.tsx';
+import { ApparatusGraphic } from './ApparatusGraphic.tsx';
+import { BenchAssemblyCanvas } from './BenchAssemblyCanvas.tsx';
 import { LabButton } from './LabControls.tsx';
 import { LabGraphPlotter } from './LabGraphPlotter.tsx';
 import { PhysicsSims } from './PhysicsSims.tsx';
@@ -68,34 +60,6 @@ interface LabWorkbenchShellProps {
   flashRowInfo?: { practicalId: string; rowIdx: number } | null;
   revealedAnswers: Record<string, boolean>;
   onToggleRevealAnswer: (id: string) => void;
-}
-
-function renderApparatusIcon(kind: ApparatusIconKind, sizeClass = 'h-4 w-4') {
-  switch (kind) {
-    case 'gauge':
-      return <Gauge className={`${sizeClass} shrink-0 text-sky-500`} />;
-    case 'balance':
-      return <Scale className={`${sizeClass} shrink-0 text-emerald-500`} />;
-    case 'electric':
-      return <Zap className={`${sizeClass} shrink-0 text-amber-500`} />;
-    case 'burner':
-      return <Flame className={`${sizeClass} shrink-0 text-orange-500`} />;
-    case 'thermal':
-      return <Thermometer className={`${sizeClass} shrink-0 text-rose-500`} />;
-    case 'optics':
-      return <Compass className={`${sizeClass} shrink-0 text-violet-500`} />;
-    case 'chemical':
-      return <FlaskConical className={`${sizeClass} shrink-0 text-cyan-500`} />;
-    case 'glassware':
-      return <Icon iconNode={flaskConicalTitration} className={`${sizeClass} shrink-0 text-sky-400`} />;
-    case 'specimen':
-      return <Box className={`${sizeClass} shrink-0 text-indigo-400`} />;
-    case 'timer':
-      return <Timer className={`${sizeClass} shrink-0 text-teal-500`} />;
-    case 'stand':
-    default:
-      return <Wrench className={`${sizeClass} shrink-0 text-slate-500 dark:text-slate-400`} />;
-  }
 }
 
 export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
@@ -120,14 +84,23 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
   const preRiggedIds = useMemo(() => def.apparatus.map((a) => a.id), [def.apparatus]);
 
   const [mode, setMode] = useState<LabWorkbenchMode>('guided');
-  const [benchScale, setBenchScale] = useState<75 | 85 | 100 | 115>(85);
-  const [benchDragActive, setBenchDragActive] = useState<boolean>(false);
+  const [benchZoomPct, setBenchZoomPct] = useState<'auto' | 100 | 115 | 130>('auto');
   const [activeStep, setActiveStep] = useState<number>(0);
   const [showWhy, setShowWhy] = useState<boolean>(false);
   const [boxCollapsed, setBoxCollapsed] = useState<boolean>(false);
+  const [rightCollapsed, setRightCollapsed] = useState<boolean>(false);
   const [rightTab, setRightTab] = useState<RightDockTab>('procedure');
   const [inspectedItem, setInspectedItem] = useState<WorkbenchApparatusItem | null>(null);
+  const [draggingApparatusId, setDraggingApparatusId] = useState<string | null>(null);
+  const [manualStageView, setManualStageView] = useState<'assembly' | 'live' | null>(null);
   const [resetSignal, setResetSignal] = useState<number>(0);
+  const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1440,
+    h: typeof window !== 'undefined' ? window.innerHeight : 900,
+  });
+
+  const stageHostRef = useRef<HTMLDivElement | null>(null);
+  const [stageContainerWidth, setStageContainerWidth] = useState<number>(960);
 
   const [benchState, setBenchState] = useState<WorkbenchBenchState>(() => ({
     placedIds: [],
@@ -140,12 +113,34 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
   const modeRef = useRef<LabWorkbenchMode>(mode);
   modeRef.current = mode;
 
+  // Responsive viewport + ResizeObserver so workbench scales cleanly to whatever the user's screen can see
+  useEffect(() => {
+    const updateViewport = () => {
+      setViewportSize({ w: window.innerWidth, h: window.innerHeight });
+    };
+    updateViewport();
+    window.addEventListener('resize', updateViewport);
+    return () => window.removeEventListener('resize', updateViewport);
+  }, []);
+
+  useEffect(() => {
+    const el = stageHostRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width;
+      if (w && w > 0) setStageContainerWidth(w);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   useEffect(() => {
     setActiveStep(0);
     setShowWhy(false);
     setInspectedItem(null);
     setRightTab('procedure');
-    setBenchDragActive(false);
+    setDraggingApparatusId(null);
+    setManualStageView(null);
     setBenchState({
       placedIds: modeRef.current === 'sandbox' ? def.apparatus.map((a) => a.id) : [],
       interactions: {},
@@ -200,7 +195,7 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
       if (!nextStep.completed && !nextStep.skipped) {
         const timer = window.setTimeout(() => {
           setActiveStep((prev) => (prev === activeStep ? activeStep + 1 : prev));
-        }, 650);
+        }, 550);
         return () => window.clearTimeout(timer);
       }
     }
@@ -262,16 +257,6 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
     });
   }, []);
 
-  const handleRemoveItem = useCallback((id: string) => {
-    setBenchState((prev) => {
-      if (!prev.placedIds.includes(id)) return prev;
-      return {
-        ...prev,
-        placedIds: prev.placedIds.filter((pid) => pid !== id),
-      };
-    });
-  }, []);
-
   const handleToggleItem = useCallback((id: string) => {
     setBenchState((prev) => {
       if (prev.placedIds.includes(id)) {
@@ -289,6 +274,7 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
   }, []);
 
   const handlePlaceAll = useCallback(() => {
+    setManualStageView(null);
     setBenchState((prev) => ({
       ...prev,
       placedIds: preRiggedIds,
@@ -297,6 +283,7 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
   }, [preRiggedIds]);
 
   const handleClearTray = useCallback(() => {
+    setManualStageView(null);
     setBenchState((prev) => ({
       ...prev,
       placedIds: [],
@@ -306,6 +293,7 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
   const handleModeChange = useCallback(
     (nextMode: LabWorkbenchMode) => {
       setMode(nextMode);
+      setManualStageView(null);
       if (nextMode === 'sandbox') {
         setBenchState((prev) => ({
           ...prev,
@@ -319,7 +307,8 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
   const handleResetBench = useCallback(() => {
     setActiveStep(0);
     setShowWhy(false);
-    setBenchDragActive(false);
+    setDraggingApparatusId(null);
+    setManualStageView(null);
     setBenchState({
       placedIds: mode === 'sandbox' ? preRiggedIds : [],
       interactions: {},
@@ -343,26 +332,6 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
     [def.steps.length]
   );
 
-  const handleBenchDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    if (!benchDragActive) setBenchDragActive(true);
-  };
-
-  const handleBenchDragLeave = (e: React.DragEvent) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-      setBenchDragActive(false);
-    }
-  };
-
-  const handleBenchDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setBenchDragActive(false);
-    const droppedId = e.dataTransfer.getData('text/plain');
-    if (droppedId && preRiggedIds.includes(droppedId)) {
-      handlePlaceItem(droppedId);
-    }
-  };
-
   const completedStepsCount = stepStatuses.filter((s) => s.completed || s.skipped).length;
   const activeStepObj = stepStatuses[Math.min(activeStep, Math.max(0, stepStatuses.length - 1))];
   const placedCount = benchState.placedIds.length;
@@ -372,6 +341,15 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
   const stepPct = def.steps.length > 0 ? Math.round(((activeStep + 1) / def.steps.length) * 100) : 100;
   const hasErrors = activeMistakes.some((m) => m.severity === 'error');
 
+  // Decide whether we show the interactive Konva Bench Assembly Stage or the Live Simulation Stage
+  const effectiveStageView: 'assembly' | 'live' =
+    manualStageView ?? (allApparatusPlaced ? 'live' : 'assembly');
+
+  const nextTargetItemId = useMemo(() => {
+    const placedSet = new Set(benchState.placedIds);
+    return def.apparatus.find((a) => !placedSet.has(a.id))?.id ?? null;
+  }, [def.apparatus, benchState.placedIds]);
+
   const allQuestions = useMemo(
     () => [
       ...locPractical.preLabQuestions.map((q, i) => ({ ...q, kind: t('lab.preLab'), id: `pre-${i}` })),
@@ -380,44 +358,56 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
     [locPractical.preLabQuestions, locPractical.postLabQuestions, t]
   );
 
-  const benchWidthClass =
-    benchScale === 75
-      ? 'max-w-[440px] mx-auto [&>div]:space-y-2'
-      : benchScale === 85
-        ? 'max-w-[540px] mx-auto [&>div]:space-y-2.5'
-        : benchScale === 100
-          ? 'max-w-[680px] mx-auto'
-          : 'w-full';
+  // Full-viewport dynamic scaling: fill available height & width cleanly without artificial caps
+  const minWorkbenchHeightPx = Math.max(460, viewportSize.h - 148);
+  const autoScaleHint =
+    benchZoomPct === 'auto'
+      ? Math.round(Math.max(95, Math.min(135, (stageContainerWidth / 820) * 100)))
+      : benchZoomPct;
+
+  const isAssemblyStep = activeStepObj?.step.id === 'assemble_apparatus';
 
   return (
     <div
       data-testid="lab-workbench-shell"
-      className="flex flex-col gap-3 md:flex-row md:items-start"
+      style={{ minHeight: `${minWorkbenchHeightPx}px` }}
+      className="relative flex w-full flex-col gap-2.5 lg:flex-row lg:items-stretch"
     >
-      {/* LEFT PANE: Always-visible Collapsible Apparatus Box */}
+      {/* LEFT PANEL: Collapsible Apparatus Box (Matches screenshot left equipment box) */}
       <aside
         data-testid="lab-apparatus-box"
-        className={`glass-panel shrink-0 rounded-xl transition-all duration-200 ${
+        className={`relative shrink-0 rounded-2xl border transition-all duration-200 ${
           !allApparatusPlaced
-            ? 'border border-[var(--accent-primary)]/60 ring-1 ring-[var(--accent-primary)]/25'
-            : ''
-        } ${boxCollapsed ? 'w-full md:w-12' : 'w-full md:w-48 lg:w-52 xl:w-56'}`}
+            ? 'border-amber-500/45 bg-amber-50/95 text-stone-900 shadow-xl ring-1 ring-teal-500/25 backdrop-blur-xl dark:bg-gradient-to-b dark:from-amber-950/90 dark:via-stone-900/95 dark:to-stone-950/95 dark:text-amber-50'
+            : 'glass-panel text-slate-900 dark:text-slate-100'
+        } ${boxCollapsed ? 'w-full lg:w-14' : 'w-full lg:w-64 xl:w-72'}`}
       >
+        {/* Edge Collapse Handle (< / >) matching screenshot */}
+        <button
+          type="button"
+          onClick={() => setBoxCollapsed((c) => !c)}
+          title={boxCollapsed ? t('lab.expandBox') : t('lab.collapseBox')}
+          aria-label={boxCollapsed ? t('lab.expandBox') : t('lab.collapseBox')}
+          className="hidden lg:flex absolute -right-3 top-1/2 z-20 h-14 w-6 -translate-y-1/2 items-center justify-center rounded-r-lg border border-l-0 border-amber-400/50 bg-amber-50 text-amber-900 shadow-lg hover:bg-amber-100 dark:border-amber-500/40 dark:bg-stone-900/95 dark:text-amber-200 dark:hover:bg-stone-800 dark:hover:text-white"
+        >
+          {boxCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+        </button>
+
         {boxCollapsed ? (
-          <div className="flex items-center justify-between gap-2 p-2 md:flex-col md:py-2.5">
+          <div className="flex items-center justify-between gap-2 p-2 lg:flex-col lg:py-3">
             <button
               type="button"
               onClick={() => setBoxCollapsed(false)}
               title={t('lab.expandBox')}
               aria-label={t('lab.expandBox')}
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-500/10 text-slate-700 hover:bg-slate-500/20 dark:text-slate-200"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-500/15 hover:bg-slate-500/25"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
-            <div className="font-mono text-[10px] font-bold text-sky-600 tabular-nums dark:text-sky-400">
+            <div className="font-mono text-[10.5px] font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
               {placedCount}/{totalApparatus}
             </div>
-            <div className="flex flex-row flex-wrap gap-1.5 md:flex-col">
+            <div className="flex flex-row flex-wrap gap-1.5 lg:flex-col">
               {def.apparatus.map((item) => {
                 const isPlaced = benchState.placedIds.includes(item.id);
                 return (
@@ -426,26 +416,26 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
                     type="button"
                     onClick={() => handleToggleItem(item.id)}
                     title={`${isSi ? item.nameSi : item.name} — ${isPlaced ? t('lab.placed') : t('lab.placeOnBench')}`}
-                    className={`flex h-7 w-7 items-center justify-center rounded-md border transition-colors ${
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg border p-1 transition-colors ${
                       isPlaced
-                        ? 'border-emerald-500/50 bg-emerald-500/15'
-                        : 'border-slate-200/70 bg-slate-500/5 hover:border-[var(--accent-primary)] dark:border-white/10'
+                        ? 'border-emerald-500/60 bg-emerald-500/15'
+                        : 'border-stone-300/70 bg-white/75 hover:border-teal-500 dark:border-white/15 dark:bg-black/25 dark:hover:border-teal-400'
                     }`}
                   >
-                    {renderApparatusIcon(item.iconKind, 'h-3.5 w-3.5')}
+                    <ApparatusGraphic name={item.name} iconKind={item.iconKind} className="h-7 w-7" />
                   </button>
                 );
               })}
             </div>
           </div>
         ) : (
-          <div className="p-2.5">
-            <div className="mb-1.5 flex items-center justify-between gap-2">
+          <div className="flex h-full flex-col p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <h3 className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                <h3 className="truncate text-sm font-bold tracking-tight">
                   {t('lab.apparatusBox')}
                 </h3>
-                <p className="font-mono text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
+                <p className="font-mono text-[11px] opacity-75 tabular-nums">
                   {t('lab.placedProgress', { placed: placedCount, total: totalApparatus })}
                 </p>
               </div>
@@ -454,25 +444,104 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
                 onClick={() => setBoxCollapsed(true)}
                 title={t('lab.collapseBox')}
                 aria-label={t('lab.collapseBox')}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-500/15 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-slate-500/15 lg:hidden"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Placement progress bar */}
-            <div className="mb-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10">
+            {/* Progress Bar */}
+            <div className="mb-2.5 h-2 w-full overflow-hidden rounded-full bg-stone-900/15 dark:bg-black/35">
               <div
-                className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300"
+                className="h-full rounded-full bg-amber-500 dark:bg-amber-400 transition-all duration-300"
                 style={{ width: `${placedPct}%` }}
               />
             </div>
 
-            {/* Tray quick actions */}
-            <div className="mb-2 flex items-center gap-1.5">
+            {/* 2-Column Visual Apparatus Grid (matching screenshot) */}
+            <div className="grid max-h-[420px] flex-1 content-start auto-rows-max grid-cols-2 gap-2 overflow-y-auto pr-0.5 lg:max-h-[calc(100vh-17rem)]">
+              {def.apparatus.map((item) => {
+                const isPlaced = benchState.placedIds.includes(item.id);
+                const isNextTarget = item.id === nextTargetItemId && !isPlaced;
+                return (
+                  <div
+                    key={item.id}
+                    draggable
+                    onDragStart={(e) => {
+                      setDraggingApparatusId(item.id);
+                      e.dataTransfer.setData('text/plain', item.id);
+                      e.dataTransfer.effectAllowed = 'copy';
+                    }}
+                    onDragEnd={() => setDraggingApparatusId(null)}
+                    onClick={() => {
+                      handleToggleItem(item.id);
+                      if (!isPlaced && placedCount + 1 >= totalApparatus) {
+                        setManualStageView(null);
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleToggleItem(item.id);
+                      }
+                    }}
+                    title={isPlaced ? t('lab.removeItem') : t('lab.placeOnBench')}
+                    className={`group relative flex cursor-grab flex-col items-center justify-between rounded-xl border p-2 text-center transition-all active:cursor-grabbing ${
+                      isPlaced
+                        ? 'border-emerald-500/55 bg-emerald-500/12 text-slate-900 opacity-85 hover:opacity-100 dark:border-emerald-400/55 dark:bg-emerald-950/35 dark:text-slate-100'
+                        : isNextTarget
+                          ? 'border-teal-500 bg-teal-50/90 text-slate-900 shadow-md ring-2 ring-teal-400/45 dark:border-teal-400 dark:bg-slate-900/80 dark:text-slate-100'
+                          : 'border-stone-300/75 bg-white/80 text-slate-900 hover:border-teal-500 hover:bg-white dark:border-white/15 dark:bg-slate-900/60 dark:text-slate-100 dark:hover:border-teal-400/70 dark:hover:bg-slate-900/85'
+                    }`}
+                  >
+                    {/* Top-left Inspect button & Top-right Placed checkmark (exact screenshot layout) */}
+                    <div className="flex w-full items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setInspectedItem(item);
+                          handleSetInteraction('inspectedApparatus', true);
+                        }}
+                        title={t('lab.inspect')}
+                        aria-label={`${t('lab.inspect')} ${isSi ? item.nameSi : item.name}`}
+                        className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-900/10 text-slate-700 hover:bg-teal-500/25 hover:text-teal-900 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-teal-500/30 dark:hover:text-white"
+                      >
+                        <ZoomIn className="h-3 w-3" />
+                      </button>
+
+                      {isPlaced ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        <span className="rounded bg-teal-500/15 px-1 font-mono text-[9px] font-bold text-teal-800 dark:bg-teal-500/20 dark:text-teal-300">
+                          +
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="my-1.5 flex h-14 w-full items-center justify-center rounded-lg bg-slate-900/85 p-1 dark:bg-transparent">
+                      <ApparatusGraphic
+                        name={item.name}
+                        iconKind={item.iconKind}
+                        className="h-12 w-12 transition-transform group-hover:scale-105"
+                      />
+                    </div>
+
+                    <div className="w-full truncate text-[11px] font-semibold leading-tight">
+                      {isSi ? item.nameSi : item.name}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Bottom Tray Actions */}
+            <div className="mt-2.5 flex items-center gap-1.5 border-t border-stone-300/60 pt-2 dark:border-white/10">
               <LabButton
                 size="xs"
-                variant={placedCount < totalApparatus ? 'primary' : 'secondary'}
+                variant={placedCount < totalApparatus ? 'emerald' : 'secondary'}
                 disabled={placedCount >= totalApparatus}
                 onClick={handlePlaceAll}
                 className="flex-1"
@@ -489,106 +558,30 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
                 {t('lab.resetTray')}
               </LabButton>
             </div>
-
-            {!allApparatusPlaced && (
-              <p className="mb-2 rounded-md bg-[var(--accent-soft)] px-2 py-1 text-[10px] font-medium leading-tight text-slate-700 dark:text-slate-200">
-                {t('lab.clickOrDragPlace')}
-              </p>
-            )}
-
-            {/* Apparatus Grid */}
-            <div className="grid max-h-[380px] grid-cols-2 gap-1.5 overflow-y-auto pr-0.5 md:grid-cols-1">
-              {def.apparatus.map((item) => {
-                const isPlaced = benchState.placedIds.includes(item.id);
-                return (
-                  <div
-                    key={item.id}
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData('text/plain', item.id);
-                      e.dataTransfer.effectAllowed = 'copy';
-                    }}
-                    onClick={() => handleToggleItem(item.id)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleToggleItem(item.id);
-                      }
-                    }}
-                    title={isPlaced ? t('lab.removeItem') : t('lab.placeOnBench')}
-                    className={`group relative flex cursor-pointer items-center gap-2 rounded-lg border p-1.5 text-left transition-colors ${
-                      isPlaced
-                        ? 'border-emerald-500/45 bg-emerald-500/10 dark:bg-emerald-500/12'
-                        : 'glass-subtle hover:border-[var(--accent-primary)]'
-                    }`}
-                  >
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-500/10">
-                      {renderApparatusIcon(item.iconKind, 'h-4 w-4')}
-                    </div>
-
-                    <div className="min-w-0 flex-1 pr-10">
-                      <div className="truncate text-[11px] font-semibold text-slate-900 dark:text-white">
-                        {isSi ? item.nameSi : item.name}
-                      </div>
-                      <div className="truncate font-mono text-[9.5px] text-slate-500 dark:text-slate-400">
-                        {isSi ? item.specSi : item.spec}
-                      </div>
-                    </div>
-
-                    <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setInspectedItem(item);
-                          handleSetInteraction('inspectedApparatus', true);
-                        }}
-                        title={t('lab.inspect')}
-                        aria-label={`${t('lab.inspect')} ${isSi ? item.nameSi : item.name}`}
-                        className="rounded p-0.5 text-slate-400 hover:bg-slate-500/15 hover:text-sky-500"
-                      >
-                        <ZoomIn className="h-3.5 w-3.5" />
-                      </button>
-                      {isPlaced ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                      ) : (
-                        <span className="rounded bg-[var(--accent-soft)] px-1 py-0.5 font-mono text-[9px] font-bold text-[var(--accent-primary)]">
-                          +
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           </div>
         )}
       </aside>
 
-      {/* CENTER PANE: Scaled Anti-Jump Simulation Bench */}
+      {/* CENTER STAGE: Full-Viewport Responsive Workbench (Konva Assembly Stage -> Live Simulation Stage) */}
       <section
-        onDragOver={handleBenchDragOver}
-        onDragLeave={handleBenchDragLeave}
-        onDrop={handleBenchDrop}
-        className="min-w-0 flex-1 space-y-2.5"
+        ref={stageHostRef}
+        className="flex min-w-0 flex-1 flex-col gap-2"
       >
-        {/* Fixed-Height HUD Toolbar (Mode + Bench Scale + Alerts + Reset) */}
+        {/* Slim Studio HUD Bar */}
         <div className="glass-panel flex min-h-[42px] flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Tabs.Root value={mode} onValueChange={(v) => handleModeChange(v as LabWorkbenchMode)}>
               <Tabs.List className="glass-subtle inline-flex rounded-lg p-0.5">
                 <Tabs.Trigger
                   value="guided"
-                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:text-slate-900 data-[state=active]:accent-btn data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:text-slate-900 data-[state=active]:accent-btn data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
                 >
                   <PackageCheck className="h-3.5 w-3.5" />
                   {t('lab.guidedMode')}
                 </Tabs.Trigger>
                 <Tabs.Trigger
                   value="sandbox"
-                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:text-slate-900 data-[state=active]:accent-btn data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:text-slate-900 data-[state=active]:accent-btn data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   {t('lab.sandboxMode')}
@@ -596,13 +589,38 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
               </Tabs.List>
             </Tabs.Root>
 
-            <span className="hidden font-mono text-[11px] font-medium text-slate-600 tabular-nums dark:text-slate-300 lg:inline">
-              {completedStepsCount}/{def.steps.length} {t('lab.stepsLabel')}
-            </span>
+            {/* View Toggle between Konva Bench Layout & Live Interactive Bench */}
+            <div className="glass-subtle inline-flex rounded-lg p-0.5">
+              <button
+                type="button"
+                onClick={() => setManualStageView('assembly')}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+                  effectiveStageView === 'assembly'
+                    ? 'accent-btn shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                <Layers className="h-3 w-3" />
+                {t('lab.benchLayout')} ({placedCount}/{totalApparatus})
+              </button>
+              <button
+                type="button"
+                disabled={!allApparatusPlaced}
+                onClick={() => setManualStageView('live')}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-40 ${
+                  effectiveStageView === 'live'
+                    ? 'accent-btn shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                <MonitorPlay className="h-3 w-3" />
+                {t('lab.liveSim')}
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {/* Bench Scale / Fit Control */}
+            {/* Viewport-Adaptive Auto Fit / Zoom Control */}
             <div
               className="glass-subtle inline-flex h-7 items-center gap-0.5 rounded-md px-1 text-[11px]"
               aria-label={t('lab.benchScale')}
@@ -610,9 +628,11 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
               <button
                 type="button"
                 onClick={() =>
-                  setBenchScale((s) => (s === 115 ? 100 : s === 100 ? 85 : 75))
+                  setBenchZoomPct((z) =>
+                    z === 130 ? 115 : z === 115 ? 100 : 'auto'
+                  )
                 }
-                disabled={benchScale === 75}
+                disabled={benchZoomPct === 'auto'}
                 aria-label={t('lab.zoomOut')}
                 title={t('lab.zoomOut')}
                 className="flex h-5 w-5 items-center justify-center rounded text-slate-600 hover:bg-slate-500/15 disabled:opacity-35 dark:text-slate-300"
@@ -621,18 +641,20 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setBenchScale(85)}
+                onClick={() => setBenchZoomPct('auto')}
                 title={t('lab.fitBench')}
                 className="px-1.5 font-mono text-[10.5px] font-semibold text-slate-700 tabular-nums hover:text-[var(--accent-primary)] dark:text-slate-200"
               >
-                {benchScale}%
+                {benchZoomPct === 'auto' ? `${t('lab.fitBench')} · ${autoScaleHint}%` : `${benchZoomPct}%`}
               </button>
               <button
                 type="button"
                 onClick={() =>
-                  setBenchScale((s) => (s === 75 ? 85 : s === 85 ? 100 : 115))
+                  setBenchZoomPct((z) =>
+                    z === 'auto' ? 100 : z === 100 ? 115 : 130
+                  )
                 }
-                disabled={benchScale === 115}
+                disabled={benchZoomPct === 130}
                 aria-label={t('lab.zoomIn')}
                 title={t('lab.zoomIn')}
                 className="flex h-5 w-5 items-center justify-center rounded text-slate-600 hover:bg-slate-500/15 disabled:opacity-35 dark:text-slate-300"
@@ -640,8 +662,8 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
                 <ZoomIn className="h-3 w-3" />
               </button>
             </div>
-            {/* Fixed-slot Alert Popover Pill (zero height shift!) */}
-            {activeMistakes.length > 0 ? (
+
+            {activeMistakes.length > 0 && (
               <AppPopover
                 align="end"
                 widthClass="w-96"
@@ -695,38 +717,44 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
                   })}
                 </div>
               </AppPopover>
-            ) : (
-              <span className="hidden h-7 items-center gap-1.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 xl:inline-flex">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                {mode === 'sandbox' ? t('lab.sandboxMode') : t('lab.benchReady')}
-              </span>
             )}
 
             <LabButton size="xs" variant="secondary" onClick={handleResetBench}>
               <RotateCcw className="h-3 w-3" />
               {t('lab.resetBench')}
             </LabButton>
+
+            <button
+              type="button"
+              onClick={() => setRightCollapsed((c) => !c)}
+              title={rightCollapsed ? t('lab.expandPanel') : t('lab.collapsePanel')}
+              className="hidden lg:inline-flex h-7 items-center gap-1 rounded-md border border-slate-300/60 bg-slate-500/10 px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-500/20 dark:border-white/15 dark:text-slate-200"
+            >
+              {rightCollapsed ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+              <span className="hidden xl:inline">{t('lab.procedureTab')}</span>
+            </button>
           </div>
         </div>
 
-        {/* Active Simulation Bench Card */}
-        <div
-          className={`glass-panel rounded-xl p-3 transition-colors ${
-            benchDragActive ? 'ring-2 ring-[var(--accent-primary)]' : ''
-          }`}
+        {/* Full-Width Interactive Workbench Surface (no max-w cap, no blurry blocking modal) */}
+        <motion.div
+          layout="position"
+          transition={{ duration: 0.18 }}
+          className="glass-panel flex flex-1 flex-col justify-between rounded-2xl p-3 sm:p-4"
         >
-          {/* Compact 1-line Aim Header + On-Bench Kit Chips */}
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-2 dark:border-white/10">
+          {/* Aim Strip + Quick Equipment Inspector Chips */}
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-2 dark:border-white/10">
             <p
               title={locPractical.aim}
-              className="min-w-0 flex-1 truncate text-[11.5px] text-slate-600 dark:text-slate-300"
+              className="min-w-0 flex-1 truncate text-xs text-slate-600 dark:text-slate-300"
             >
               <span className="font-semibold text-slate-900 dark:text-white">{t('lab.aim')}: </span>
               {locPractical.aim}
             </p>
-            {allApparatusPlaced && (
-              <div className="flex flex-wrap items-center gap-1">
-                {def.apparatus.map((item) => (
+            <div className="flex flex-wrap items-center gap-1">
+              {def.apparatus.map((item) => {
+                const isPlaced = benchState.placedIds.includes(item.id);
+                return (
                   <button
                     key={item.id}
                     type="button"
@@ -735,122 +763,74 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
                       handleSetInteraction('inspectedApparatus', true);
                     }}
                     title={isSi ? `${item.nameSi} · ${item.specSi}` : `${item.name} · ${item.spec}`}
-                    className="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/8 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:border-[var(--accent-primary)] dark:text-slate-200"
+                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10.5px] font-medium transition-colors ${
+                      isPlaced
+                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200'
+                        : 'border-slate-300/60 bg-slate-500/5 text-slate-500 dark:border-white/10 dark:text-slate-400'
+                    } hover:border-[var(--accent-primary)]`}
                   >
-                    {renderApparatusIcon(item.iconKind, 'h-3 w-3')}
-                    <span className="max-w-[82px] truncate">{isSi ? item.nameSi : item.name}</span>
+                    <span className="max-w-[96px] truncate">{isSi ? item.nameSi : item.name}</span>
                   </button>
-                ))}
-              </div>
-            )}
+                );
+              })}
+            </div>
           </div>
 
-          {/* Scaled Simulation Area + Interactive Bench Assembly Overlay */}
-          <div className="relative">
+          {/* Primary Stage: Either Konva Interactive Bench Assembly OR Full-Scale Live Simulation */}
+          <div className="w-full flex-1 overflow-x-auto">
             <div
               style={
-                practical.simEngine !== 'mechanics_osc'
-                  ? ({ zoom: benchScale / 100 } as React.CSSProperties)
+                benchZoomPct !== 'auto'
+                  ? ({ zoom: benchZoomPct / 100 } as React.CSSProperties)
                   : undefined
               }
-              className={`${
-                practical.simEngine === 'mechanics_osc' ? benchWidthClass : 'w-full'
-              } transition-opacity duration-200 ${
-                !allApparatusPlaced ? 'pointer-events-none select-none opacity-20 blur-[0.5px]' : ''
-              }`}
+              className="w-full"
             >
-              {practical.subject === 'physics' ? (
-                <PhysicsSims
-                  practical={locPractical}
-                  activeStep={activeStep}
-                  onCaptureRow={onCaptureRow}
-                  coachMode={mode}
-                  allApparatusPlaced={allApparatusPlaced}
-                  benchState={benchState}
-                  onSetInteraction={handleSetInteraction}
-                  onSetInteractions={handleSetInteractions}
-                  resetSignal={resetSignal}
-                  onBenchInteraction={handleBenchInteraction}
-                />
-              ) : (
-                <ChemistrySims
-                  practical={locPractical}
-                  activeStep={activeStep}
-                  onCaptureRow={onCaptureRow}
-                  coachMode={mode}
-                  allApparatusPlaced={allApparatusPlaced}
-                  benchState={benchState}
-                  onSetInteraction={handleSetInteraction}
-                  onSetInteractions={handleSetInteractions}
-                  resetSignal={resetSignal}
-                  onBenchInteraction={handleBenchInteraction}
-                />
-              )}
-            </div>
-
-            {/* Interactive Drop-Zone Bench Staging Overlay when apparatus is being set up */}
-            {!allApparatusPlaced && (
-              <div
-                data-testid="lab-assembly-overlay"
-                className="absolute inset-0 z-10 flex items-center justify-center rounded-xl border border-dashed border-[var(--accent-primary)]/55 bg-slate-950/75 p-3 backdrop-blur-sm"
-              >
-                <div className="w-full max-w-xl space-y-3 rounded-xl border border-white/15 bg-slate-900/95 p-4 text-slate-100 shadow-2xl">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2 text-xs font-bold text-white">
-                        <PackageCheck className="h-4 w-4 text-sky-400" />
-                        <span>{t('lab.assembleTitle')}</span>
-                        <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] text-sky-300 tabular-nums">
-                          {placedCount}/{totalApparatus}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[11px] text-slate-300">{t('lab.assembleHint')}</p>
-                    </div>
-                    <LabButton size="xs" variant="primary" onClick={handlePlaceAll}>
-                      {t('lab.placeAll')}
-                    </LabButton>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {def.apparatus.map((item) => {
-                      const isPlaced = benchState.placedIds.includes(item.id);
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => handleToggleItem(item.id)}
-                          className={`flex items-center gap-2 rounded-lg border p-2 text-left transition-all ${
-                            isPlaced
-                              ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-100'
-                              : 'border-dashed border-slate-600 bg-slate-800/70 text-slate-300 hover:border-sky-400 hover:bg-slate-800'
-                          }`}
-                        >
-                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-950/60">
-                            {renderApparatusIcon(item.iconKind, 'h-4 w-4')}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-[10.5px] font-semibold">
-                              {isSi ? item.nameSi : item.name}
-                            </div>
-                            <div className="truncate font-mono text-[9px] text-slate-400">
-                              {isSi ? item.slotLabelSi : item.slotLabel}
-                            </div>
-                          </div>
-                          {isPlaced ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                          ) : (
-                            <Plus className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
+            {effectiveStageView === 'assembly' ? (
+              <BenchAssemblyCanvas
+                practicalTitle={isSi ? practical.titleSi : practical.title}
+                apparatus={def.apparatus}
+                placedIds={benchState.placedIds}
+                draggingApparatusId={draggingApparatusId}
+                onPlaceItem={handlePlaceItem}
+                onInspectItem={(item) => {
+                  setInspectedItem(item);
+                  handleSetInteraction('inspectedApparatus', true);
+                }}
+                onPlaceAll={handlePlaceAll}
+                onStartLive={() => setManualStageView('live')}
+              />
+            ) : practical.subject === 'physics' ? (
+              <PhysicsSims
+                practical={locPractical}
+                activeStep={activeStep}
+                onCaptureRow={onCaptureRow}
+                coachMode={mode}
+                allApparatusPlaced={allApparatusPlaced}
+                benchState={benchState}
+                onSetInteraction={handleSetInteraction}
+                onSetInteractions={handleSetInteractions}
+                resetSignal={resetSignal}
+                onBenchInteraction={handleBenchInteraction}
+              />
+            ) : (
+              <ChemistrySims
+                practical={locPractical}
+                activeStep={activeStep}
+                onCaptureRow={onCaptureRow}
+                coachMode={mode}
+                allApparatusPlaced={allApparatusPlaced}
+                benchState={benchState}
+                onSetInteraction={handleSetInteraction}
+                onSetInteractions={handleSetInteractions}
+                resetSignal={resetSignal}
+                onBenchInteraction={handleBenchInteraction}
+              />
             )}
+            </div>
           </div>
 
-          {/* Fixed-height Bench Footer Bar (never shifts vertically) */}
+          {/* Footer Status Line */}
           <div className="mt-2.5 flex min-h-[26px] items-center justify-between gap-2 border-t border-slate-200/70 pt-2 text-[11px] dark:border-white/10">
             <div className="min-w-0 flex-1 truncate">
               {flashMessage ? (
@@ -860,424 +840,434 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
                 </span>
               ) : (
                 <span className="truncate text-slate-500 dark:text-slate-400">
-                  {isSi
-                    ? 'උපකරණ ඇදගෙන යන්න හෝ ස්ලයිඩර වෙනස් කර පාඨාංකය සටහන් කරන්න.'
-                    : 'Manipulate apparatus directly, inspect scales, and record readings.'}
+                  {effectiveStageView === 'assembly'
+                    ? t('lab.dropZoneHint', { placed: placedCount, total: totalApparatus })
+                    : isSi
+                      ? 'උපකරණ ඇදගෙන යන්න හෝ ස්ලයිඩර වෙනස් කර පාඨාංකය සටහන් කරන්න.'
+                      : 'Manipulate apparatus directly, inspect scales, and record readings.'}
                 </span>
               )}
             </div>
             <button
               type="button"
-              onClick={() => setRightTab('data')}
+              onClick={() => {
+                setRightCollapsed(false);
+                setRightTab('data');
+              }}
               className="inline-flex shrink-0 items-center gap-1 font-mono font-semibold text-sky-600 hover:underline dark:text-sky-400"
             >
               <Table2 className="h-3.5 w-3.5" />
               {t('lab.dataGraphTab')} ({rows.length})
             </button>
           </div>
-        </div>
+        </motion.div>
       </section>
 
-      {/* RIGHT SIDE DOCK: Tabbed Procedure / Data & Graph / Guide & Viva */}
-      <aside className="glass-panel w-full shrink-0 rounded-xl md:sticky md:top-3 md:w-[290px] lg:w-[340px] xl:w-[390px]">
-        <Tabs.Root value={rightTab} onValueChange={(v) => setRightTab(v as RightDockTab)}>
-          <Tabs.List className="grid grid-cols-3 gap-1 border-b border-slate-200/70 p-2 dark:border-white/10">
-            <Tabs.Trigger
-              value="procedure"
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:text-slate-900 data-[state=active]:accent-btn data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
-            >
-              <ClipboardCheck className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t('lab.procedureTab')}</span>
-            </Tabs.Trigger>
-            <Tabs.Trigger
-              value="data"
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:text-slate-900 data-[state=active]:accent-btn data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
-            >
-              <Table2 className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">
-                {t('lab.dataGraphTab')} ({rows.length})
-              </span>
-            </Tabs.Trigger>
-            <Tabs.Trigger
-              value="guide"
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:text-slate-900 data-[state=active]:accent-btn data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
-            >
-              <BookOpen className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t('lab.guideVivaTab')}</span>
-            </Tabs.Trigger>
-          </Tabs.List>
+      {/* RIGHT FLOATING DOCK: Procedure Coach / Data & Graph / Guide & Viva */}
+      {!rightCollapsed && (
+        <aside
+          data-testid="lab-coach-dock"
+          className="w-full shrink-0 rounded-2xl border border-teal-500/35 bg-teal-50/95 text-slate-900 shadow-xl backdrop-blur-xl dark:border-teal-500/30 dark:bg-gradient-to-b dark:from-teal-950/92 dark:via-slate-900/95 dark:to-slate-950/95 dark:text-slate-100 lg:w-[340px] xl:w-[380px]"
+        >
+          <Tabs.Root value={rightTab} onValueChange={(v) => setRightTab(v as RightDockTab)}>
+            <Tabs.List className="grid grid-cols-3 gap-1 border-b border-teal-500/20 p-2 dark:border-white/10">
+              <Tabs.Trigger
+                value="procedure"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:text-slate-950 data-[state=active]:bg-teal-600 data-[state=active]:text-white data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{t('lab.procedureTab')}</span>
+              </Tabs.Trigger>
+              <Tabs.Trigger
+                value="data"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:text-slate-950 data-[state=active]:bg-teal-600 data-[state=active]:text-white data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
+              >
+                <Table2 className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
+                  {t('lab.dataGraphTab')} ({rows.length})
+                </span>
+              </Tabs.Trigger>
+              <Tabs.Trigger
+                value="guide"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:text-slate-950 data-[state=active]:bg-teal-600 data-[state=active]:text-white data-[state=active]:shadow-sm dark:text-slate-300 dark:hover:text-white"
+              >
+                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{t('lab.guideVivaTab')}</span>
+              </Tabs.Trigger>
+            </Tabs.List>
 
-          {/* TAB 1: PROCEDURE (lab.ap.lk-inspired Do Now + Why + Locked Next + Stepper) */}
-          <Tabs.Content value="procedure" className="space-y-3 p-3.5 md:max-h-[calc(100vh-10rem)] md:overflow-y-auto">
-            {activeStepObj && (
-              <>
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-mono text-[11px] font-semibold text-sky-600 tabular-nums dark:text-sky-400">
-                      {t('lab.stepProgress', { cur: activeStep + 1, total: def.steps.length })}
-                    </span>
-                    <span className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-                      {completedStepsCount}/{def.steps.length} ✓
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10">
-                    <div
-                      className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                      style={{ width: `${stepPct}%` }}
-                    />
-                  </div>
-                  <h4 className="pt-0.5 text-sm font-bold leading-snug text-slate-900 dark:text-white">
-                    {isSi ? activeStepObj.step.titleSi : activeStepObj.step.title}
-                  </h4>
-                </div>
-
-                {/* Highlighted "Do now" card */}
-                <div className="rounded-xl border border-[var(--accent-primary)]/45 bg-[var(--accent-soft)] p-3">
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--accent-hover)] dark:text-sky-300">
-                      {t('lab.doNow')}
-                    </span>
-                    {activeStepObj.completed ? (
-                      <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        {t('lab.taskComplete')}
+            {/* TAB 1: PROCEDURE COACH (matching screenshot floating teal card) */}
+            <Tabs.Content value="procedure" className="space-y-3 p-3.5 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto">
+              {activeStepObj && (
+                <>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
+                        {t('lab.stepProgress', { cur: activeStep + 1, total: def.steps.length })}
                       </span>
-                    ) : activeStepObj.skipped ? (
-                      <span className="font-mono text-[10.5px] font-semibold text-amber-600 dark:text-amber-400">
-                        {t('lab.skipped')}
+                      <span className="font-mono text-[11px] text-teal-700 dark:text-teal-200/80 tabular-nums">
+                        {completedStepsCount}/{def.steps.length} ✓
                       </span>
-                    ) : null}
-                  </div>
-                  <p className="text-xs leading-relaxed text-slate-800 dark:text-slate-100">
-                    {isSi ? activeStepObj.step.instructionSi : activeStepObj.step.instruction}
-                  </p>
-                </div>
-
-                {/* Collapsible "Why do we do this?" */}
-                <Collapsible.Root
-                  open={showWhy}
-                  onOpenChange={setShowWhy}
-                  className="glass-subtle rounded-lg"
-                >
-                  <Collapsible.Trigger asChild>
-                    <button
-                      type="button"
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-sky-700 hover:bg-slate-500/5 dark:text-sky-300"
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <HelpCircle className="h-3.5 w-3.5" />
-                        {t('lab.whyDoWeDoThis')}
-                      </span>
-                      {showWhy ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                    </button>
-                  </Collapsible.Trigger>
-                  <Collapsible.Content className="border-t border-slate-200/60 px-3 py-2 text-[11.5px] leading-relaxed text-slate-700 dark:border-white/10 dark:text-slate-300">
-                    {isSi ? activeStepObj.step.whySi : activeStepObj.step.why}
-                  </Collapsible.Content>
-                </Collapsible.Root>
-
-                {/* Locked next step preview (when guided step is locked) */}
-                {mode === 'guided' &&
-                  activeStep + 1 < stepStatuses.length &&
-                  !unlockedMask[activeStep + 1] && (
-                    <div className="flex items-center gap-2 rounded-lg border border-slate-200/70 bg-slate-500/5 px-3 py-2 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400">
-                      <Lock className="h-3.5 w-3.5 shrink-0" />
-                      <span>{t('lab.lockedNext')}</span>
                     </div>
-                  )}
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-teal-950/15 dark:bg-black/35">
+                      <div
+                        className="h-full rounded-full bg-amber-500 dark:bg-amber-400 transition-all duration-300"
+                        style={{ width: `${stepPct}%` }}
+                      />
+                    </div>
+                    <h4 className="pt-1 text-base font-bold leading-snug text-slate-900 dark:text-white">
+                      {isSi ? activeStepObj.step.titleSi : activeStepObj.step.title}
+                    </h4>
+                  </div>
 
-                {/* Prev / Skip / Next Navigation Bar */}
-                <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <LabButton
-                    size="xs"
-                    variant="secondary"
-                    disabled={activeStep === 0}
-                    onClick={() => setActiveStep((s) => Math.max(0, s - 1))}
+                  {/* Highlighted "Do now" card (matching screenshot's green sub-card) */}
+                  <div className="rounded-xl border border-teal-500/40 bg-teal-500/12 p-3 dark:border-teal-400/35 dark:bg-teal-900/35">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                        {t('lab.doNow')}
+                      </span>
+                      <span className="font-mono text-[11px] font-semibold text-teal-800 dark:text-teal-200 tabular-nums">
+                        {isAssemblyStep
+                          ? `${placedCount}/${totalApparatus}`
+                          : activeStepObj.completed
+                            ? '1/1 ✓'
+                            : '0/1'}
+                      </span>
+                    </div>
+
+                    <div className="mb-2 inline-flex items-center gap-1.5 text-[11px] text-teal-800 dark:text-teal-200/90">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
+                      <span>
+                        {isAssemblyStep ? t('lab.locationLeftBox') : t('lab.locationBench')}
+                      </span>
+                    </div>
+
+                    <p className="text-xs leading-relaxed text-slate-800 dark:text-slate-100">
+                      {isSi ? activeStepObj.step.instructionSi : activeStepObj.step.instruction}
+                    </p>
+                  </div>
+
+                  {/* Collapsible "Why do we do this?" */}
+                  <Collapsible.Root
+                    open={showWhy}
+                    onOpenChange={setShowWhy}
+                    className="rounded-xl border border-teal-500/25 bg-white/65 dark:border-white/10 dark:bg-black/20"
                   >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                    {t('lab.prevStep')}
-                  </LabButton>
-
-                  <div className="flex items-center gap-1.5">
-                    {mode === 'guided' && !activeStepObj.completed && (
-                      <LabButton
-                        size="xs"
-                        variant="secondary"
-                        onClick={() => handleSkipStep(activeStepObj.step.id, activeStepObj.idx)}
+                    <Collapsible.Trigger asChild>
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-teal-800 hover:bg-teal-500/10 dark:text-teal-200 dark:hover:bg-white/5"
                       >
-                        <SkipForward className="h-3 w-3" />
-                        {t('lab.skipUnlockNext')}
-                      </LabButton>
+                        <span className="inline-flex items-center gap-1.5">
+                          <HelpCircle className="h-3.5 w-3.5" />
+                          {t('lab.whyDoWeDoThis')}
+                        </span>
+                        {showWhy ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                      </button>
+                    </Collapsible.Trigger>
+                    <Collapsible.Content className="border-t border-teal-500/15 px-3 py-2 text-[11.5px] leading-relaxed text-slate-700 dark:border-white/10 dark:text-slate-200">
+                      {isSi ? activeStepObj.step.whySi : activeStepObj.step.why}
+                    </Collapsible.Content>
+                  </Collapsible.Root>
+
+                  {mode === 'guided' &&
+                    activeStep + 1 < stepStatuses.length &&
+                    !unlockedMask[activeStep + 1] && (
+                      <div className="flex items-center gap-2 rounded-xl border border-slate-300/70 bg-white/55 px-3 py-2 text-[11px] text-slate-700 dark:border-white/10 dark:bg-black/25 dark:text-slate-300">
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
+                        <span>{t('lab.lockedNext')}</span>
+                      </div>
                     )}
+
+                  {/* Prev / Skip / Next Controls */}
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
                     <LabButton
                       size="xs"
-                      variant={activeStepObj.completed ? 'emerald' : 'primary'}
-                      disabled={
-                        activeStep + 1 >= def.steps.length ||
-                        !unlockedMask[activeStep + 1]
-                      }
-                      onClick={() =>
-                        setActiveStep((s) => Math.min(def.steps.length - 1, s + 1))
-                      }
+                      variant="secondary"
+                      disabled={activeStep === 0}
+                      onClick={() => setActiveStep((s) => Math.max(0, s - 1))}
                     >
-                      {t('lab.nextStep')}
-                      <ChevronRight className="h-3.5 w-3.5" />
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      {t('lab.prevStep')}
                     </LabButton>
-                  </div>
-                </div>
-              </>
-            )}
 
-            {/* Compact Step Index List */}
-            <div className="space-y-1.5 border-t border-slate-200/60 pt-3 dark:border-white/10">
-              {stepStatuses.map(({ step, idx, completed, skipped }) => {
-                const isUnlocked = unlockedMask[idx];
-                const isActive = idx === activeStep;
-                return (
-                  <button
-                    key={step.id}
-                    type="button"
-                    disabled={!isUnlocked}
-                    onClick={() => setActiveStep(idx)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors disabled:cursor-not-allowed ${
-                      isActive
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] font-semibold text-slate-900 dark:text-white'
-                        : isUnlocked
-                          ? 'glass-subtle text-slate-700 hover:border-slate-300 dark:text-slate-300'
-                          : 'border-slate-200/40 bg-slate-500/5 text-slate-400 dark:border-white/5 dark:text-slate-500'
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[10px] font-bold ${
-                          completed
-                            ? 'bg-emerald-600 text-white'
-                            : isActive
-                              ? 'bg-[var(--accent-primary)] text-white'
-                              : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
-                        }`}
+                    <div className="flex items-center gap-1.5">
+                      {mode === 'guided' && !activeStepObj.completed && (
+                        <LabButton
+                          size="xs"
+                          variant="secondary"
+                          onClick={() => handleSkipStep(activeStepObj.step.id, activeStepObj.idx)}
+                        >
+                          <SkipForward className="h-3 w-3" />
+                          {t('lab.skipUnlockNext')}
+                        </LabButton>
+                      )}
+                      <LabButton
+                        size="xs"
+                        variant={activeStepObj.completed ? 'emerald' : 'primary'}
+                        disabled={
+                          activeStep + 1 >= def.steps.length ||
+                          !unlockedMask[activeStep + 1]
+                        }
+                        onClick={() =>
+                          setActiveStep((s) => Math.min(def.steps.length - 1, s + 1))
+                        }
                       >
-                        {completed ? '✓' : idx + 1}
-                      </span>
-                      <span className="truncate">{isSi ? step.titleSi : step.title}</span>
+                        {t('lab.nextStep')}
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </LabButton>
                     </div>
-                    <div className="shrink-0">
-                      {!isUnlocked ? (
-                        <Lock className="h-3 w-3 text-slate-400" />
-                      ) : completed ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                      ) : skipped ? (
-                        <span className="font-mono text-[10px] text-amber-600 dark:text-amber-400">
-                          {t('lab.skipped')}
-                        </span>
-                      ) : null}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                  </div>
+                </>
+              )}
 
-            {/* Active Mistake Details Inside Scrollable Panel */}
-            {activeMistakes.length > 0 && (
-              <div className="space-y-2 border-t border-slate-200/60 pt-3 dark:border-white/10">
-                {activeMistakes.map((rule) => {
-                  const isErr = rule.severity === 'error';
+              {/* Compact Step List */}
+              <div className="space-y-1.5 border-t border-teal-500/20 pt-3 dark:border-white/10">
+                {stepStatuses.map(({ step, idx, completed, skipped }) => {
+                  const isUnlocked = unlockedMask[idx];
+                  const isActive = idx === activeStep;
                   return (
-                    <div
-                      key={rule.id}
-                      role="alert"
-                      className={`rounded-lg border p-2.5 text-xs ${
-                        isErr
-                          ? 'border-rose-500/40 bg-rose-500/10 text-rose-900 dark:text-rose-100'
-                          : 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-100'
+                    <button
+                      key={step.id}
+                      type="button"
+                      disabled={!isUnlocked}
+                      onClick={() => setActiveStep(idx)}
+                      className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors disabled:cursor-not-allowed ${
+                        isActive
+                          ? 'border-teal-600 bg-teal-600/15 font-semibold text-slate-950 dark:border-teal-400 dark:bg-teal-500/20 dark:text-white'
+                          : isUnlocked
+                            ? 'border-teal-500/20 bg-white/70 text-slate-800 hover:border-teal-500/60 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:border-teal-400/50'
+                            : 'border-slate-300/50 bg-slate-200/40 text-slate-500 dark:border-white/5 dark:bg-black/20 dark:text-slate-500'
                       }`}
                     >
-                      <div className="flex items-center gap-1.5 font-semibold">
-                        {isErr ? (
-                          <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-500" />
-                        ) : (
-                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-                        )}
-                        {isSi ? rule.titleSi : rule.title}
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[10px] font-bold ${
+                            completed
+                              ? 'bg-emerald-600 text-white dark:bg-emerald-500'
+                              : isActive
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'bg-slate-300 text-slate-800 dark:bg-slate-700 dark:text-slate-200'
+                          }`}
+                        >
+                          {completed ? '✓' : idx + 1}
+                        </span>
+                        <span className="truncate">{isSi ? step.titleSi : step.title}</span>
                       </div>
-                      <p className="mt-1 text-[11px] leading-relaxed opacity-90">
-                        {isSi ? rule.messageSi : rule.message}
-                      </p>
+                      <div className="shrink-0">
+                        {!isUnlocked ? (
+                          <Lock className="h-3 w-3 text-slate-400 dark:text-slate-500" />
+                        ) : completed ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                        ) : skipped ? (
+                          <span className="font-mono text-[10px] text-amber-700 dark:text-amber-300">
+                            {t('lab.skipped')}
+                          </span>
+                        ) : null}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activeMistakes.length > 0 && (
+                <div className="space-y-2 border-t border-teal-500/20 pt-3 dark:border-white/10">
+                  {activeMistakes.map((rule) => {
+                    const isErr = rule.severity === 'error';
+                    return (
+                      <div
+                        key={rule.id}
+                        role="alert"
+                        className={`rounded-lg border p-2.5 text-xs ${
+                          isErr
+                            ? 'border-rose-500/45 bg-rose-500/15 text-rose-900 dark:text-rose-100'
+                            : 'border-amber-500/45 bg-amber-500/15 text-amber-900 dark:text-amber-100'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 font-semibold">
+                          {isErr ? (
+                            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
+                          ) : (
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                          )}
+                          {isSi ? rule.titleSi : rule.title}
+                        </div>
+                        <p className="mt-1 text-[11px] leading-relaxed opacity-90">
+                          {isSi ? rule.messageSi : rule.message}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Tabs.Content>
+
+            {/* TAB 2: READINGS TABLE + LIVE GRAPH PLOTTER */}
+            <Tabs.Content value="data" className="space-y-3 p-3.5 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto">
+              <div>
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                    {t('lab.readingsTable')}
+                    {rows.length > 0 && (
+                      <span className="ml-1.5 font-mono font-normal text-teal-700 dark:text-teal-300 tabular-nums">
+                        ({rows.length})
+                      </span>
+                    )}
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    <LabButton size="xs" variant="active" onClick={onLoadSamples}>
+                      <Database className="h-3 w-3" />
+                      {t('lab.loadSampleData')}
+                    </LabButton>
+                    <LabButton size="xs" variant="secondary" onClick={onAddManualRow}>
+                      <Plus className="h-3 w-3" />
+                      {t('lab.addManualRow')}
+                    </LabButton>
+                    {rows.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={onClearRows}
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-500/35 bg-rose-500/15 px-2 py-1 text-[11px] font-medium text-rose-700 transition-colors hover:bg-rose-500/25 dark:text-rose-300"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        {t('lab.clearReadings')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {rows.length > 0 ? (
+                  <div className="overflow-x-auto rounded-lg border border-slate-300/70 dark:border-white/15">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-200/80 text-[10.5px] font-semibold text-slate-800 dark:bg-slate-800/90 dark:text-slate-200">
+                        <tr>
+                          {locPractical.tableColumns.map((col) => (
+                            <th key={col.key} className="whitespace-nowrap px-2 py-1.5">
+                              {col.label}
+                              {col.unit ? ` (${col.unit})` : ''}
+                            </th>
+                          ))}
+                          <th className="w-7 px-1 py-1.5" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-white/10">
+                        {rows.map((row, rIdx) => {
+                          const isNewRow =
+                            flashRowInfo?.practicalId === practical.id && flashRowInfo.rowIdx === rIdx;
+                          return (
+                            <tr
+                              key={rIdx}
+                              className={
+                                isNewRow
+                                  ? 'bg-emerald-500/20 ring-1 ring-inset ring-emerald-500/60 transition-colors'
+                                  : 'transition-colors odd:bg-slate-900/[0.03] dark:odd:bg-white/[0.03]'
+                              }
+                            >
+                              {locPractical.tableColumns.map((col) => (
+                                <td key={col.key} className="px-1 py-1">
+                                  <input
+                                    type="text"
+                                    value={String(row[col.key] ?? '')}
+                                    onChange={(e) => onUpdateCell(rIdx, col.key, e.target.value)}
+                                    className="w-full min-w-[48px] rounded border border-transparent bg-transparent px-1.5 py-0.5 font-mono text-xs text-slate-900 tabular-nums focus:border-teal-500 focus:bg-white focus:outline-none dark:text-slate-100 dark:focus:border-teal-400 dark:focus:bg-slate-800"
+                                  />
+                                </td>
+                              ))}
+                              <td className="px-1 py-1 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteRow(rIdx)}
+                                  aria-label={t('common.delete')}
+                                  className="rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-slate-300 px-3 py-5 text-center text-xs text-slate-600 dark:border-white/20 dark:text-slate-300">
+                    {isSi
+                      ? 'සමාකරණයෙන් “පාඨාංකය සටහන් කරන්න” ඔබන්න හෝ නියැදි දත්ත පූරණය කරන්න.'
+                      : 'Adjust controls and click "Record Reading", or load sample readings above.'}
+                  </div>
+                )}
+              </div>
+
+              <LabGraphPlotter practical={practical} rows={rows} />
+            </Tabs.Content>
+
+            {/* TAB 3: GUIDE, THEORY, PRECAUTIONS & VIVA QUESTIONS */}
+            <Tabs.Content value="guide" className="space-y-3 p-3.5 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto">
+              <div className="rounded-xl border border-teal-500/25 bg-white/70 p-3 dark:border-white/10 dark:bg-black/25">
+                <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
+                  <BookOpen className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                  {t('lab.theoryEquations')}
+                </div>
+                <div className="overflow-x-auto text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                  <MathText text={locPractical.theoryFormula} />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-teal-500/25 bg-white/70 p-3 text-xs text-slate-700 dark:border-white/10 dark:bg-black/25 dark:text-slate-200">
+                <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
+                  <ShieldAlert className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                  {t('lab.precautions')}
+                </div>
+                <p className="mb-2 text-[11px] leading-relaxed">
+                  <span className="font-semibold text-slate-900 dark:text-white">
+                    {t('lab.apparatus')}:{' '}
+                  </span>
+                  {locPractical.apparatus.join(' · ')}
+                </p>
+                <ul className="list-disc space-y-1 pl-4 text-[11.5px]">
+                  {locPractical.precautions.map((p, idx) => (
+                    <li key={idx}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
+                  <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  {t('lab.prePostQuestions')} ({allQuestions.length})
+                </div>
+                {allQuestions.map((item) => {
+                  const shown = Boolean(revealedAnswers[item.id]);
+                  return (
+                    <div key={item.id} className="rounded-xl border border-teal-500/25 bg-white/70 p-2.5 text-xs dark:border-white/10 dark:bg-black/25">
+                      <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+                        {item.kind}
+                      </div>
+                      <div className="mt-0.5 overflow-x-auto font-medium text-slate-900 dark:text-white">
+                        <MathText text={item.q} />
+                      </div>
+                      {shown && (
+                        <div className="mt-1.5 overflow-x-auto rounded bg-emerald-500/15 px-2 py-1 text-emerald-900 dark:text-emerald-200">
+                          <MathText text={item.a} />
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onToggleRevealAnswer(item.id)}
+                        className="mt-1.5 font-medium text-teal-700 hover:underline dark:text-teal-300"
+                      >
+                        {shown ? t('lab.hideAnswer') : t('lab.showAnswer')}
+                      </button>
                     </div>
                   );
                 })}
               </div>
-            )}
-          </Tabs.Content>
+            </Tabs.Content>
+          </Tabs.Root>
+        </aside>
+      )}
 
-          {/* TAB 2: READINGS TABLE + LIVE GRAPH PLOTTER */}
-          <Tabs.Content value="data" className="space-y-3 p-3.5 md:max-h-[calc(100vh-10rem)] md:overflow-y-auto">
-            <div>
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-bold text-slate-900 dark:text-white">
-                  {t('lab.readingsTable')}
-                  {rows.length > 0 && (
-                    <span className="ml-1.5 font-mono font-normal text-sky-600 tabular-nums dark:text-sky-400">
-                      ({rows.length})
-                    </span>
-                  )}
-                </h3>
-                <div className="flex flex-wrap gap-1.5">
-                  <LabButton size="xs" variant="active" onClick={onLoadSamples}>
-                    <Database className="h-3 w-3" />
-                    {t('lab.loadSampleData')}
-                  </LabButton>
-                  <LabButton size="xs" variant="secondary" onClick={onAddManualRow}>
-                    <Plus className="h-3 w-3" />
-                    {t('lab.addManualRow')}
-                  </LabButton>
-                  {rows.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={onClearRows}
-                      className="inline-flex items-center gap-1 rounded-md border border-rose-500/35 bg-rose-500/10 px-2 py-1 text-[11px] font-medium text-rose-600 transition-colors hover:bg-rose-500/20 dark:text-rose-400"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      {t('lab.clearReadings')}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {rows.length > 0 ? (
-                <div className="overflow-x-auto rounded-lg border border-slate-200/70 dark:border-white/10">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-100/80 text-[10.5px] font-semibold text-slate-700 dark:bg-slate-800/80 dark:text-slate-200">
-                      <tr>
-                        {locPractical.tableColumns.map((col) => (
-                          <th key={col.key} className="whitespace-nowrap px-2 py-1.5">
-                            {col.label}
-                            {col.unit ? ` (${col.unit})` : ''}
-                          </th>
-                        ))}
-                        <th className="w-7 px-1 py-1.5" />
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
-                      {rows.map((row, rIdx) => {
-                        const isNewRow =
-                          flashRowInfo?.practicalId === practical.id && flashRowInfo.rowIdx === rIdx;
-                        return (
-                          <tr
-                            key={rIdx}
-                            className={
-                              isNewRow
-                                ? 'bg-emerald-500/15 ring-1 ring-inset ring-emerald-500/50 transition-colors'
-                                : 'transition-colors odd:bg-slate-500/[0.03]'
-                            }
-                          >
-                            {locPractical.tableColumns.map((col) => (
-                              <td key={col.key} className="px-1 py-1">
-                                <input
-                                  type="text"
-                                  value={String(row[col.key] ?? '')}
-                                  onChange={(e) => onUpdateCell(rIdx, col.key, e.target.value)}
-                                  className="w-full min-w-[48px] rounded border border-transparent bg-transparent px-1.5 py-0.5 font-mono text-xs text-slate-900 tabular-nums focus:border-[var(--accent-primary)] focus:bg-slate-500/10 focus:outline-none dark:text-slate-100"
-                                />
-                              </td>
-                            ))}
-                            <td className="px-1 py-1 text-right">
-                              <button
-                                type="button"
-                                onClick={() => onDeleteRow(rIdx)}
-                                aria-label={t('common.delete')}
-                                className="rounded p-1 text-slate-400 hover:bg-rose-500/10 hover:text-rose-500"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="rounded-lg border border-dashed border-slate-300 px-3 py-5 text-center text-xs text-slate-500 dark:border-white/15 dark:text-slate-400">
-                  {isSi
-                    ? 'සමාකරණයෙන් “පාඨාංකය සටහන් කරන්න” ඔබන්න හෝ නියැදි දත්ත පූරණය කරන්න.'
-                    : 'Adjust controls and click "Record Reading", or load sample readings above.'}
-                </div>
-              )}
-            </div>
-
-            <LabGraphPlotter practical={practical} rows={rows} />
-          </Tabs.Content>
-
-          {/* TAB 3: GUIDE, THEORY, PRECAUTIONS & VIVA QUESTIONS */}
-          <Tabs.Content value="guide" className="space-y-3 p-3.5 md:max-h-[calc(100vh-10rem)] md:overflow-y-auto">
-            {/* Theory */}
-            <div className="glass-subtle rounded-lg p-3">
-              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
-                <BookOpen className="h-3.5 w-3.5 text-sky-500" />
-                {t('lab.theoryEquations')}
-              </div>
-              <div className="overflow-x-auto text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-                <MathText text={locPractical.theoryFormula} />
-              </div>
-            </div>
-
-            {/* Apparatus & Precautions */}
-            <div className="glass-subtle rounded-lg p-3 text-xs text-slate-700 dark:text-slate-300">
-              <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
-                <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
-                {t('lab.precautions')}
-              </div>
-              <p className="mb-2 text-[11px] leading-relaxed">
-                <span className="font-semibold text-slate-900 dark:text-white">
-                  {t('lab.apparatus')}:{' '}
-                </span>
-                {locPractical.apparatus.join(' · ')}
-              </p>
-              <ul className="list-disc space-y-1 pl-4 text-[11.5px]">
-                {locPractical.precautions.map((p, idx) => (
-                  <li key={idx}>{p}</li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Pre-Lab & Post-Lab Viva Questions */}
-            <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
-                <ClipboardCheck className="h-3.5 w-3.5 text-emerald-500" />
-                {t('lab.prePostQuestions')} ({allQuestions.length})
-              </div>
-              {allQuestions.map((item) => {
-                const shown = Boolean(revealedAnswers[item.id]);
-                return (
-                  <div key={item.id} className="glass-subtle rounded-lg p-2.5 text-xs">
-                    <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                      {item.kind}
-                    </div>
-                    <div className="mt-0.5 overflow-x-auto font-medium text-slate-900 dark:text-white">
-                      <MathText text={item.q} />
-                    </div>
-                    {shown && (
-                      <div className="mt-1.5 overflow-x-auto rounded bg-emerald-500/10 px-2 py-1 text-emerald-800 dark:text-emerald-200">
-                        <MathText text={item.a} />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onToggleRevealAnswer(item.id)}
-                      className="mt-1.5 font-medium text-sky-600 hover:underline dark:text-sky-400"
-                    >
-                      {shown ? t('lab.hideAnswer') : t('lab.showAnswer')}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </Tabs.Content>
-        </Tabs.Root>
-      </aside>
-
-      {/* Apparatus Zoom / Spec Inspection Dialog (Zero bench layout shift) */}
+      {/* Apparatus Zoom / Spec Inspection Dialog */}
       <AppDialog
         open={Boolean(inspectedItem)}
         onOpenChange={(open) => {
@@ -1290,8 +1280,12 @@ export const LabWorkbenchShell: React.FC<LabWorkbenchShellProps> = ({
         {inspectedItem && (
           <div className="mt-4 space-y-3 text-xs">
             <div className="flex items-center gap-3 rounded-xl border border-slate-200/70 bg-slate-500/5 p-3 dark:border-white/10">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-500/10">
-                {renderApparatusIcon(inspectedItem.iconKind, 'h-6 w-6')}
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-900/80 p-1.5">
+                <ApparatusGraphic
+                  name={inspectedItem.name}
+                  iconKind={inspectedItem.iconKind}
+                  className="h-11 w-11"
+                />
               </div>
               <div className="min-w-0">
                 <div className="font-mono text-xs font-semibold text-sky-600 dark:text-sky-300">

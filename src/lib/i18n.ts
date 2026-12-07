@@ -594,7 +594,14 @@ const EN = {
   'lab.benchScale': 'Bench Scale',
   'lab.zoomOut': 'Zoom out bench',
   'lab.zoomIn': 'Zoom in bench',
-  'lab.fitBench': 'Fit',
+  'lab.fitBench': 'Auto Fit',
+  'lab.dragHereFromBox': 'Drag {item} from box to here',
+  'lab.locationLeftBox': 'Left Apparatus Box',
+  'lab.locationBench': 'Lab Bench Stage',
+  'lab.benchLayout': 'Bench Layout',
+  'lab.liveSim': 'Live Bench',
+  'lab.collapsePanel': 'Collapse panel',
+  'lab.expandPanel': 'Expand panel',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -1193,7 +1200,14 @@ const SI: Record<I18nKey, string> = {
   'lab.benchScale': 'මේස පරිමාණය',
   'lab.zoomOut': 'මේසය කුඩා කරන්න',
   'lab.zoomIn': 'මේසය විශාල කරන්න',
-  'lab.fitBench': 'සරිලන',
+  'lab.fitBench': 'ස්වයං සැකසුම',
+  'lab.dragHereFromBox': '{item} පෙට්ටියෙන් මෙතැනට ඇදගෙන එන්න',
+  'lab.locationLeftBox': 'වම් පස උපකරණ පෙට්ටිය',
+  'lab.locationBench': 'පරීක්ෂණ මේසය',
+  'lab.benchLayout': 'මේස සැකසුම',
+  'lab.liveSim': 'සජීවී මේසය',
+  'lab.collapsePanel': 'පුවරුව හකුළන්න',
+  'lab.expandPanel': 'පුවරුව විහිදුවන්න',
 };
 
 export const DICTIONARIES: Record<Language, Record<I18nKey, string>> = {

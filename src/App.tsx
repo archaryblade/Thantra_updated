@@ -3033,18 +3033,20 @@ export default function App() {
       </AnimatePresence>
 
       <main
-        className={`relative z-10 mx-auto pb-6 ${
+        className={`relative z-10 mx-auto ${
           tab === 'lab' && Boolean(selectedLabPracticalId)
             ? isBentoTelemetry
-              ? 'max-w-[1660px] px-3 py-3 sm:px-5 lg:pl-24'
-              : 'max-w-[1660px] px-3 py-3 sm:px-5'
-            : isMatteSidebar
-              ? 'max-w-7xl px-6 py-7 sm:px-8'
-              : isSwissEditorial
-                ? 'max-w-5xl px-6 py-8 sm:px-10'
-                : isBentoTelemetry
-                  ? 'max-w-7xl px-4 py-6 sm:px-6 lg:pl-24'
-                  : 'max-w-7xl px-4 py-6 sm:px-6'
+              ? 'w-full max-w-none px-2 py-2 pb-4 sm:px-3 lg:pl-20'
+              : 'w-full max-w-none px-2 py-2 pb-4 sm:px-4'
+            : `pb-6 ${
+                isMatteSidebar
+                  ? 'max-w-7xl px-6 py-7 sm:px-8'
+                  : isSwissEditorial
+                    ? 'max-w-5xl px-6 py-8 sm:px-10'
+                    : isBentoTelemetry
+                      ? 'max-w-7xl px-4 py-6 sm:px-6 lg:pl-24'
+                      : 'max-w-7xl px-4 py-6 sm:px-6'
+              }`
         }`}
       >
         <AnimatePresence mode="wait">
@@ -3399,13 +3401,15 @@ export default function App() {
         className={`relative z-10 mx-auto print:hidden ${
           dockCfg.enabled !== false ? 'pb-24' : 'pb-10'
         } ${
-          isMatteSidebar
-            ? 'max-w-7xl px-6 sm:px-8'
-            : isSwissEditorial
-              ? 'max-w-5xl px-6 sm:px-10'
-              : isBentoTelemetry
-                ? 'max-w-7xl px-4 sm:px-6 lg:pl-24'
-                : 'max-w-7xl px-4 sm:px-6'
+          tab === 'lab' && Boolean(selectedLabPracticalId)
+            ? 'w-full max-w-none px-4'
+            : isMatteSidebar
+              ? 'max-w-7xl px-6 sm:px-8'
+              : isSwissEditorial
+                ? 'max-w-5xl px-6 sm:px-10'
+                : isBentoTelemetry
+                  ? 'max-w-7xl px-4 sm:px-6 lg:pl-24'
+                  : 'max-w-7xl px-4 sm:px-6'
         }`}
       >
         <div

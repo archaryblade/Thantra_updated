@@ -462,6 +462,11 @@ export const HydrostaticsFluidsEngine: React.FC<SimEngineProps> = ({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
         >
+          {/* Studio Lab Backdrop: Slate Wall + Grounded Wooden Workbench Surface */}
+          <rect x="0" y="0" width="540" height="190" fill="#0b1220" />
+          <rect x="0" y="190" width="540" height="35" fill="#78350f" fillOpacity="0.65" />
+          <line x1="0" y1="190" x2="540" y2="190" stroke="#d97706" strokeWidth="2" />
+
           {mode === 'utube' && (
             <>
               {/* Vertical Stand & Wooden Base */}

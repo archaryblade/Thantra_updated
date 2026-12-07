@@ -321,7 +321,9 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
             </marker>
           </defs>
 
-          <rect x="0" y="0" width="540" height="210" fill="url(#optTableGrad)" className="pointer-events-none" />
+          <rect x="0" y="0" width="540" height="176" fill="url(#optTableGrad)" className="pointer-events-none" />
+          <rect x="0" y="176" width="540" height="34" fill="#1e293b" fillOpacity="0.85" className="pointer-events-none" />
+          <line x1="0" y1="176" x2="540" y2="176" stroke="#475569" strokeWidth="1.6" className="pointer-events-none" />
 
           {(mode === 'prism_dev' || mode === 'spectrometer_D' || mode === 'spectrometer_A') && (
             <>
@@ -673,9 +675,14 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
           {t('lab.recordReading')}
         </LabButton>
         {(mode === 'lens_convex' || mode === 'lens_concave') && (
-          <LabButton variant="emerald" onClick={() => setSearchPinCm(optics.absV ?? 30)}>
-            {isSi ? `අසම්පාත රහිත ස්ථානයට (${optics.absV} cm)` : `Snap No-Parallax (${optics.absV} cm)`}
-          </LabButton>
+          <>
+            <LabButton variant="amber" onClick={() => setEyeShift((s) => (s >= 3 ? -3 : s + 3))}>
+              {isSi ? 'ඇස දෙපසට චලනය කරන්න' : 'Test Eye-Shift Parallax'}
+            </LabButton>
+            <LabButton variant="emerald" onClick={() => setSearchPinCm(optics.absV ?? 30)}>
+              {isSi ? `අසම්පාත රහිත ස්ථානයට (${optics.absV} cm)` : `Snap No-Parallax (${optics.absV} cm)`}
+            </LabButton>
+          </>
         )}
       </div>
     </div>
