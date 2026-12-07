@@ -1699,9 +1699,16 @@ export function sanitizeWorklogDB(
       ? { temptationBundlingEnabled: raw.temptationBundlingEnabled }
       : {}),
     tourCompleted: Boolean(raw.tourCompleted),
+    ...(typeof raw.easterEggSeen === 'boolean' ? { easterEggSeen: raw.easterEggSeen } : {}),
     ...(typeof raw.autosaveEnabled === 'boolean' ? { autosaveEnabled: raw.autosaveEnabled } : {}),
     ...(typeof raw.experimentalFeaturesEnabled === 'boolean'
       ? { experimentalFeaturesEnabled: raw.experimentalFeaturesEnabled }
+      : {}),
+    ...(typeof raw.experimentalLabEnabled === 'boolean'
+      ? { experimentalLabEnabled: raw.experimentalLabEnabled }
+      : {}),
+    ...(typeof raw.globalLeaderboardOptIn === 'boolean'
+      ? { globalLeaderboardOptIn: raw.globalLeaderboardOptIn }
       : {}),
     ...(Array.isArray(raw.portalBookmarks)
       ? {
@@ -1895,6 +1902,44 @@ export function sanitizeWorklogDB(
               ...(dayVal.fitnessLog ? { fitnessLog: cleanBody } : {}),
             };
           })()
+        : {}),
+      ...(Array.isArray(dayVal.dailyGoals)
+        ? {
+            dailyGoals: dayVal.dailyGoals
+              .filter(
+                (g) =>
+                  g &&
+                  typeof g === 'object' &&
+                  typeof g.id === 'string' &&
+                  typeof g.title === 'string' &&
+                  g.title.trim().length > 0
+              )
+              .slice(0, 25)
+              .map((g) => ({
+                id: String(g.id).trim().slice(0, 64),
+                title: String(g.title).trim().slice(0, 140),
+                aspect:
+                  g.aspect === 'education' ||
+                  g.aspect === 'hobby' ||
+                  g.aspect === 'fitness' ||
+                  g.aspect === 'mindset' ||
+                  g.aspect === 'general'
+                    ? g.aspect
+                    : ('general' as const),
+                ...(typeof g.hobbyName === 'string' && g.hobbyName.trim()
+                  ? { hobbyName: g.hobbyName.trim().slice(0, 60) }
+                  : {}),
+                xpReward: clamp(Math.round(Number(g.xpReward) || 100), 20, 300),
+                completed: Boolean(g.completed),
+                ...(typeof g.completedAt === 'number' && Number.isFinite(g.completedAt)
+                  ? { completedAt: g.completedAt }
+                  : {}),
+                createdAt:
+                  typeof g.createdAt === 'number' && Number.isFinite(g.createdAt)
+                    ? g.createdAt
+                    : Date.now(),
+              })),
+          }
         : {}),
     };
     if (Array.isArray(dayVal.class)) {

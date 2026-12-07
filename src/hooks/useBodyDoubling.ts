@@ -189,6 +189,8 @@ function loadIceConfig(): BodyDoublingIceConfig {
   };
 }
 
+export const MINIMAL_WEBSITE_RELAYS = defaultRelayUrls.slice(0, 2);
+
 export function loadRelayUrls(): string[] {
   const parsed = readJSON<unknown>(RELAYS_STORAGE_KEY, null);
   if (Array.isArray(parsed)) {
@@ -197,7 +199,7 @@ export function loadRelayUrls(): string[] {
       .filter((u) => u.startsWith('wss://') || u.startsWith('ws://'));
     if (clean.length > 0) return clean;
   }
-  return [...defaultRelayUrls];
+  return [...MINIMAL_WEBSITE_RELAYS];
 }
 
 export function buildIceConfiguration(cfg: BodyDoublingIceConfig): {
@@ -483,14 +485,14 @@ export function useBodyDoubling(): BodyDoublingController {
     const clean = urls
       .map((u) => u.trim())
       .filter((u) => u.startsWith('wss://') || u.startsWith('ws://'));
-    const next = clean.length > 0 ? clean : [...defaultRelayUrls];
+    const next = clean.length > 0 ? clean : [...MINIMAL_WEBSITE_RELAYS];
     setRelayUrlsState(next);
     relayUrlsRef.current = next;
     writeJSON(RELAYS_STORAGE_KEY, next);
   }, []);
 
   const resetRelayUrls = useCallback(() => {
-    setRelayUrls([...defaultRelayUrls]);
+    setRelayUrls([...MINIMAL_WEBSITE_RELAYS]);
   }, [setRelayUrls]);
 
   const pushEmoteLocal = useCallback((emoji: string, senderName: string) => {
@@ -781,7 +783,7 @@ export function useBodyDoubling(): BodyDoublingController {
             ...(turnConfig.length > 0 ? { turnConfig } : {}),
             relayConfig: {
               urls: relayUrlsRef.current,
-              redundancy: 5,
+              redundancy: 2,
               warnOnRelayFailure: false,
             },
             use: [

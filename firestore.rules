@@ -1,0 +1,210 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened global helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isEmailVerified() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // Entity 1: GlobalLeaderboardEntry helpers (Zero PII)
+    function isValidPrivacyMap(p) {
+      return p is map &&
+        p.keys().hasAll([
+          'shareStudyTime',
+          'shareExercises',
+          'sharePapersXp',
+          'shareInsights',
+          'shareStudyRoom'
+        ]) &&
+        p.keys().hasOnly([
+          'shareStudyTime',
+          'shareExercises',
+          'sharePapersXp',
+          'shareInsights',
+          'shareStudyRoom'
+        ]) &&
+        p.shareStudyTime is bool &&
+        p.shareExercises is bool &&
+        p.sharePapersXp is bool &&
+        p.shareInsights is bool &&
+        p.shareStudyRoom is bool;
+    }
+
+    function isValidMetricNumOrNull(val, maxVal) {
+      return val == null || (val is number && val >= 0 && val <= maxVal);
+    }
+
+    function isValidBucket(b) {
+      return b is map &&
+        b.keys().hasAll([
+          'studyMin',
+          'exercises',
+          'papers',
+          'xpDelta',
+          'focusScore',
+          'studyRoomMin',
+          'studyRoomMessages'
+        ]) &&
+        b.keys().hasOnly([
+          'studyMin',
+          'exercises',
+          'papers',
+          'xpDelta',
+          'focusScore',
+          'studyRoomMin',
+          'studyRoomMessages'
+        ]) &&
+        isValidMetricNumOrNull(b.studyMin, 50000) &&
+        isValidMetricNumOrNull(b.exercises, 50000) &&
+        isValidMetricNumOrNull(b.papers, 5000) &&
+        isValidMetricNumOrNull(b.xpDelta, 2000000) &&
+        isValidMetricNumOrNull(b.focusScore, 100) &&
+        isValidMetricNumOrNull(b.studyRoomMin, 50000) &&
+        isValidMetricNumOrNull(b.studyRoomMessages, 50000);
+    }
+
+    function isValidGlobalLeaderboardEntry(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'displayName',
+          'optedIn',
+          'level',
+          'totalXp',
+          'streak',
+          'weekStudyMin',
+          'weekExercises',
+          'weekPapers',
+          'weekXpDelta',
+          'privacy',
+          'buckets',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid',
+          'displayName',
+          'trackNote',
+          'optedIn',
+          'level',
+          'totalXp',
+          'streak',
+          'weekStudyMin',
+          'weekExercises',
+          'weekPapers',
+          'weekXpDelta',
+          'privacy',
+          'buckets',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerUid is string &&
+        data.ownerUid == userId &&
+        data.ownerUid == request.auth.uid &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 40 &&
+        (!data.keys().hasAny(['trackNote']) || (data.trackNote is string && data.trackNote.size() <= 80)) &&
+        data.optedIn is bool &&
+        data.level is int &&
+        data.level >= 1 &&
+        data.level <= 500 &&
+        data.totalXp is number &&
+        data.totalXp >= 0 &&
+        data.totalXp <= 5000000 &&
+        data.streak is int &&
+        data.streak >= 0 &&
+        data.streak <= 3650 &&
+        data.weekStudyMin is number &&
+        data.weekStudyMin >= 0 &&
+        data.weekStudyMin <= 10080 &&
+        data.weekExercises is number &&
+        data.weekExercises >= 0 &&
+        data.weekExercises <= 5000 &&
+        data.weekPapers is number &&
+        data.weekPapers >= 0 &&
+        data.weekPapers <= 500 &&
+        data.weekXpDelta is number &&
+        data.weekXpDelta >= 0 &&
+        data.weekXpDelta <= 500000 &&
+        isValidPrivacyMap(data.privacy) &&
+        data.buckets is map &&
+        data.buckets.keys().hasAll(['day', 'week', 'month']) &&
+        data.buckets.keys().hasOnly(['day', 'week', 'month']) &&
+        isValidBucket(data.buckets.day) &&
+        isValidBucket(data.buckets.week) &&
+        isValidBucket(data.buckets.month) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Collection 1: Opt-In Global Leaderboard (Zero PII, owner-only write)
+    match /leaderboard_global/{userId} {
+      allow get: if isOwner(userId) || existing().optedIn == true;
+      allow list: if existing().optedIn == true;
+      allow create: if isOwner(userId) &&
+        isValidGlobalLeaderboardEntry(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidGlobalLeaderboardEntry(incoming(), userId) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'trackNote',
+          'optedIn',
+          'level',
+          'totalXp',
+          'streak',
+          'weekStudyMin',
+          'weekExercises',
+          'weekPapers',
+          'weekXpDelta',
+          'privacy',
+          'buckets',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+    }
+
+    // Collection 2: Read-Only Shared Common Datasets
+    match /common_datasets/{datasetId} {
+      allow get: if isValidId(datasetId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+      allow write: if false;
+    }
+
+    // Startup connection probe path used once on boot
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+  }
+}

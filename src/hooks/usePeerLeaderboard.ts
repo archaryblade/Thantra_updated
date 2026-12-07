@@ -441,7 +441,7 @@ export function usePeerLeaderboard(
           appId: LEADERBOARD_APP_ID,
           relayConfig: {
             urls: loadRelayUrls(),
-            redundancy: 5,
+            redundancy: 2,
             warnOnRelayFailure: false,
           },
         },

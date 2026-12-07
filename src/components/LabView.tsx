@@ -167,6 +167,24 @@ export const LabView: React.FC<LabViewProps> = ({
   const totalDone = completedSet.size;
   const totalCatalog = ALL_LAB_PRACTICALS.length;
 
+  if (!db.experimentalFeaturesEnabled) {
+    return (
+      <div className="glass-panel mx-auto max-w-2xl space-y-3 rounded-2xl p-6 text-center">
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-300">
+          <FlaskConical className="h-5 w-5" />
+        </div>
+        <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+          {t('lab.title')}
+        </h2>
+        <p className="muted-xs mx-auto max-w-md">
+          {isSi
+            ? 'අතථ්‍ය විද්‍යාගාරය පෙරනිමියෙන් සඟවා ඇත. විවෘත කිරීමට සැකසුම් → වැඩබිම → පර්යේෂණාත්මක විශේෂාංග සක්‍රීය කරන්න.'
+            : 'The Virtual Science Lab is hidden by default. Enable Settings → Workspace → Experimental Features to unlock interactive Physics & Chemistry practicals.'}
+        </p>
+      </div>
+    );
+  }
+
   // Detail Side-by-Side 3-Pane Workbench View
   if (activePractical) {
     const isCompleted = completedSet.has(activePractical.id);

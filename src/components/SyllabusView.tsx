@@ -24,6 +24,7 @@ import {
 import { motion } from 'motion/react';
 import { AnimatedCircularProgressBar, MagicCard, NumberTicker } from './magicui.tsx';
 import { BlurText, SpotlightCard } from './reactbits.tsx';
+import { AppCollapsibleSection } from './ui.tsx';
 
 interface SyllabusViewProps {
   db: WorklogDB;
@@ -411,12 +412,15 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
             </div>
 
             {/* Subject Comparison Chart */}
-            <div className="glass-subtle mt-4 rounded-xl p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-                <span className="font-semibold text-slate-800 dark:text-slate-200">
-                  {t('syllabus.overallMastery')}
-                </span>
-                <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-600 dark:text-slate-400">
+            <AppCollapsibleSection
+              sectionKey="syllabus_comparison_chart"
+              title={t('syllabus.overallMastery')}
+              lang={lang}
+              className="glass-subtle mt-4 rounded-xl p-4"
+              headerClassName=""
+              bodyClassName="mt-3 space-y-3 border-t border-slate-200/50 pt-3 dark:border-white/10"
+              badge={
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-400">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-xs bg-blue-600" />
                     {t('planner.focusTheory')} %
@@ -430,8 +434,8 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                     {t('syllabus.mastered')}
                   </span>
                 </div>
-              </div>
-
+              }
+            >
               {(() => {
                 const denom = Math.max(1, scopedUnits.length);
                 const totalTheoryPct = Math.round((totalTheoryDone / denom) * 100);
@@ -533,7 +537,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                   </div>
                 ))}
               </div>
-            </div>
+            </AppCollapsibleSection>
 
             <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center">
               <div className="glass-subtle flex flex-wrap items-center gap-1 rounded-xl p-1">
@@ -1102,74 +1106,74 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
         (customBody && customBody.style !== 'vtaper_calisthenics'
           ? customBody.exercises.length > 0
           : plan.vtaper.length > 0) && (
-        <section className="glass-panel rounded-2xl p-5">
+        <AppCollapsibleSection
+          sectionKey="syllabus_body_conditioning"
+          title={
+            customBody && customBody.style !== 'vtaper_calisthenics'
+              ? customBody.title
+                ? translateBlockTitle(customBody.title, { cat: 'vtaper' }, lang)
+                : t('cat.vtaper')
+              : lang === 'si'
+                ? 'ශරීර පුහුණු අදියර 4 ප්‍රගති සැලසුම'
+                : 'Body Conditioning 4-Stage Progression'
+          }
+          lang={lang}
+          badge={
+            customBody && customBody.style !== 'vtaper_calisthenics' ? (
+              <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                {customBody.durationMin}{t('common.minutesShort')} · {customBody.days.length}{' '}
+                {lang === 'si' ? 'දින/සතියට' : 'days/week'}
+              </span>
+            ) : undefined
+          }
+        >
           {customBody && customBody.style !== 'vtaper_calisthenics' ? (
-            <>
-              <div className="row-between">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {customBody.title
-                    ? translateBlockTitle(customBody.title, { cat: 'vtaper' }, lang)
-                    : t('cat.vtaper')}
-                </h3>
-                <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                  {customBody.durationMin}{t('common.minutesShort')} · {customBody.days.length}{' '}
-                  {lang === 'si' ? 'දින/සතියට' : 'days/week'}
-                </span>
-              </div>
-              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-                {customBody.exercises.map((rawEx, i) => {
-                  const ex = translateExercise(rawEx, lang);
-                  return (
-                    <div key={i} className="glass-subtle rounded-xl p-3.5">
-                      <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                        {ex.name}
-                      </div>
-                      <div className="accent-text mt-1 font-mono text-xs font-medium">
-                        {ex.prescription}
-                      </div>
-                      {ex.cue && (
-                        <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                          {ex.cue}
-                        </div>
-                      )}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {customBody.exercises.map((rawEx, i) => {
+                const ex = translateExercise(rawEx, lang);
+                return (
+                  <div key={i} className="glass-subtle rounded-xl p-3.5">
+                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      {ex.name}
                     </div>
-                  );
-                })}
-              </div>
-            </>
+                    <div className="accent-text mt-1 font-mono text-xs font-medium">
+                      {ex.prescription}
+                    </div>
+                    {ex.cue && (
+                      <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        {ex.cue}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           ) : (
-            <>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {lang === 'si'
-                  ? 'ශරීර පුහුණු අදියර 4 ප්‍රගති සැලසුම'
-                  : 'Body Conditioning 4-Stage Progression'}
-              </h3>
-              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-                {plan.vtaper.map((rawSt) => {
-                  const st = translateTrainingStage(rawSt, lang);
-                  return (
-                    <div
-                      key={st.stage}
-                      className="glass-subtle rounded-xl p-3.5"
-                    >
-                      <div className="accent-text font-mono text-xs font-semibold">
-                        {lang === 'si' ? `අදියර ${st.stage}` : `Stage ${st.stage}`}
-                      </div>
-                      <div className="mt-1 text-xs font-semibold text-slate-900 dark:text-slate-100">
-                        {st.short}
-                      </div>
-                      <ul className="mt-2 space-y-1 text-[11px] text-slate-500 dark:text-slate-400">
-                        {st.exercises.map((ex, i) => (
-                          <li key={i}>• {ex.prescription}</li>
-                        ))}
-                      </ul>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+              {plan.vtaper.map((rawSt) => {
+                const st = translateTrainingStage(rawSt, lang);
+                return (
+                  <div
+                    key={st.stage}
+                    className="glass-subtle rounded-xl p-3.5"
+                  >
+                    <div className="accent-text font-mono text-xs font-semibold">
+                      {lang === 'si' ? `අදියර ${st.stage}` : `Stage ${st.stage}`}
                     </div>
-                  );
-                })}
-              </div>
-            </>
+                    <div className="mt-1 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      {st.short}
+                    </div>
+                    <ul className="mt-2 space-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      {st.exercises.map((ex, i) => (
+                        <li key={i}>• {ex.prescription}</li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
           )}
-        </section>
+        </AppCollapsibleSection>
       )}
     </div>
   );

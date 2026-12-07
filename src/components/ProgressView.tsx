@@ -29,7 +29,7 @@ import { readSessionJSON, writeSessionJSON } from '../lib/safeStorage.ts';
 import { useI18n } from '../hooks/useI18n.ts';
 import { AnimatedCircularProgressBar, MagicCard, NumberTicker } from './magicui.tsx';
 import { BlurText } from './reactbits.tsx';
-import { AppSelect } from './ui.tsx';
+import { AppCollapsibleSection, AppSelect } from './ui.tsx';
 
 interface ProgressViewProps {
   db: WorklogDB;
@@ -526,24 +526,25 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
 
       {/* Paper Classes & Unlimited Paper Marks Ledger */}
       <MagicCard className="rounded-2xl p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-3 dark:border-white/10">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              {t('progress.paperClasses')} ({stats.paperClassCount})
-            </h3>
-            <p className="muted-xs mt-0.5">
-              {t('progress.subtitle')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowNewClassForm((v) => !v)}
-            className="accent-btn inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {lang === 'si' ? 'ප්‍රශ්න පත්‍ර පන්තියක් එක් කරන්න' : 'Add Paper Class'}
-          </button>
-        </div>
+        <AppCollapsibleSection
+          sectionKey="progress_paper_classes"
+          title={`${t('progress.paperClasses')} (${stats.paperClassCount})`}
+          subtitle={t('progress.subtitle')}
+          lang={lang}
+          className="border-0 bg-transparent p-0 shadow-none"
+          headerClassName="pb-1"
+          bodyClassName="mt-3 border-t border-slate-200/60 pt-3 dark:border-white/10"
+          actions={
+            <button
+              type="button"
+              onClick={() => setShowNewClassForm((v) => !v)}
+              className="accent-btn inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {lang === 'si' ? 'ප්‍රශ්න පත්‍ර පන්තියක් එක් කරන්න' : 'Add Paper Class'}
+            </button>
+          }
+        >
 
         <AnimatePresence>
           {showNewClassForm && (
@@ -929,78 +930,80 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             )}
           </div>
         )}
+        </AppCollapsibleSection>
       </MagicCard>
 
       {/* Term Test Marks (All 6 Terms) */}
       <MagicCard className="rounded-2xl p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-3 dark:border-white/10">
-          <div className="flex items-center gap-3">
-            {(() => {
-              const scores: number[] = [];
-              if (activeTerm?.maths && activeTerm.maths.total > 0) {
-                scores.push((activeTerm.maths.got / activeTerm.maths.total) * 100);
-              }
-              if (activeTerm?.physics && activeTerm.physics.total > 0) {
-                scores.push((activeTerm.physics.got / activeTerm.physics.total) * 100);
-              }
-              if (activeTerm?.chemistry && activeTerm.chemistry.total > 0) {
-                scores.push((activeTerm.chemistry.got / activeTerm.chemistry.total) * 100);
-              }
-              for (const cs of activeTerm?.customSubjects || []) {
-                if (cs.total > 0) scores.push((cs.got / cs.total) * 100);
-              }
-              const avgTermPct =
-                scores.length > 0
-                  ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
-                  : 0;
-              return (
-                <AnimatedCircularProgressBar
-                  value={clamp(avgTermPct, 0, 100)}
-                  size={44}
-                  strokeWidth={9}
-                  className="shrink-0 text-slate-900 dark:text-slate-100"
-                />
-              );
-            })()}
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {t('progress.termTests')}
-              </h3>
-              <p className="muted-xs mt-0.5">
-                {lang === 'si'
-                  ? 'සෑම වාර විභාගයකම ප්‍රධාන සහ අමතර විෂය ලකුණු සටහන් කරන්න.'
-                  : 'Record core scores plus any custom modules or subjects from your active program.'}
-              </p>
+        <AppCollapsibleSection
+          sectionKey="progress_term_tests"
+          title={t('progress.termTests')}
+          subtitle={
+            lang === 'si'
+              ? 'සෑම වාර විභාගයකම ප්‍රධාන සහ අමතර විෂය ලකුණු සටහන් කරන්න.'
+              : 'Record core scores plus any custom modules or subjects from your active program.'
+          }
+          lang={lang}
+          className="border-0 bg-transparent p-0 shadow-none"
+          headerClassName="pb-1"
+          bodyClassName="mt-3 border-t border-slate-200/60 pt-3 dark:border-white/10"
+          icon={(() => {
+            const scores: number[] = [];
+            if (activeTerm?.maths && activeTerm.maths.total > 0) {
+              scores.push((activeTerm.maths.got / activeTerm.maths.total) * 100);
+            }
+            if (activeTerm?.physics && activeTerm.physics.total > 0) {
+              scores.push((activeTerm.physics.got / activeTerm.physics.total) * 100);
+            }
+            if (activeTerm?.chemistry && activeTerm.chemistry.total > 0) {
+              scores.push((activeTerm.chemistry.got / activeTerm.chemistry.total) * 100);
+            }
+            for (const cs of activeTerm?.customSubjects || []) {
+              if (cs.total > 0) scores.push((cs.got / cs.total) * 100);
+            }
+            const avgTermPct =
+              scores.length > 0
+                ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+                : 0;
+            return (
+              <AnimatedCircularProgressBar
+                value={clamp(avgTermPct, 0, 100)}
+                size={40}
+                strokeWidth={9}
+                className="shrink-0 text-slate-900 dark:text-slate-100"
+              />
+            );
+          })()}
+          actions={
+            <div className="glass-subtle flex flex-wrap gap-1 rounded-xl p-1">
+              {([1, 2, 3, 4, 5, 6] as const).map((tNum) => {
+                const active = activeTermNum === tNum;
+                return (
+                  <button
+                    key={tNum}
+                    type="button"
+                    onClick={() => setActiveTermNum(tNum)}
+                    className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap focus:outline-none ${
+                      active
+                        ? 'text-slate-900 dark:text-white'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="progress-term-pill"
+                        className="absolute inset-0 rounded-lg bg-[var(--accent-soft)] border-b-2 border-[var(--accent-primary)]"
+                      />
+                    )}
+                    <span className="relative z-10">
+                      {t('common.term')} {tNum}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          </div>
-          <div className="glass-subtle flex flex-wrap gap-1 rounded-xl p-1">
-            {([1, 2, 3, 4, 5, 6] as const).map((tNum) => {
-              const active = activeTermNum === tNum;
-              return (
-                <button
-                  key={tNum}
-                  type="button"
-                  onClick={() => setActiveTermNum(tNum)}
-                  className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap focus:outline-none ${
-                    active
-                      ? 'text-slate-900 dark:text-white'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="progress-term-pill"
-                      className="absolute inset-0 rounded-lg bg-[var(--accent-soft)] border-b-2 border-[var(--accent-primary)]"
-                    />
-                  )}
-                  <span className="relative z-10">
-                    {t('common.term')} {tNum}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          }
+        >
 
         {/* Active Term Editor */}
         {activeTerm && (
@@ -1245,14 +1248,20 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             </div>
           </div>
         )}
+        </AppCollapsibleSection>
       </MagicCard>
 
       {/* Subject Breakdown */}
       <MagicCard className="rounded-2xl p-5">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          {t('syllabus.overallMastery')}
-        </h3>
-        <div className="mt-4 overflow-x-auto">
+        <AppCollapsibleSection
+          sectionKey="progress_subject_breakdown"
+          title={t('syllabus.overallMastery')}
+          lang={lang}
+          className="border-0 bg-transparent p-0 shadow-none"
+          headerClassName="pb-1"
+          bodyClassName="mt-3 border-t border-slate-200/60 pt-3 dark:border-white/10"
+        >
+        <div className="overflow-x-auto">
           {subjectRows.length === 0 ? (
             <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
               {lang === 'si'
@@ -1311,44 +1320,45 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             </table>
           )}
         </div>
+        </AppCollapsibleSection>
       </MagicCard>
 
       {/* Weekly Sunday Weight Check */}
       <MagicCard className="rounded-2xl border border-slate-200/70 p-5 dark:border-white/10">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="font-serif text-base font-semibold text-slate-900 dark:text-slate-100">
-              {lang === 'si' ? 'සතිපතා ඉරිදා බර පරීක්ෂාව' : 'Weekly Sunday Weight Check'}
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {lang === 'si'
-                ? 'සෑම ඉරිදාවකම උදෑසන බර සටහන් කර දින 14 ප්‍රගතිය මැන බලන්න.'
-                : 'Log a quick Sunday weigh-in to track lean trend vs. 14-day plateaus.'}
-            </p>
-          </div>
-          {weightDiag.latestWeightKg !== null && (
-            <div className="rounded-xl border border-slate-200/70 bg-white/60 px-3 py-1.5 text-right dark:border-white/10 dark:bg-white/[0.04]">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                {lang === 'si' ? 'නවතම බර' : 'Latest'}
+        <AppCollapsibleSection
+          sectionKey="progress_weight_check"
+          title={lang === 'si' ? 'සතිපතා ඉරිදා බර පරීක්ෂාව' : 'Weekly Sunday Weight Check'}
+          subtitle={
+            lang === 'si'
+              ? 'සෑම ඉරිදාවකම උදෑසන බර සටහන් කර දින 14 ප්‍රගතිය මැන බලන්න.'
+              : 'Log a quick Sunday weigh-in to track lean trend vs. 14-day plateaus.'
+          }
+          lang={lang}
+          className="border-0 bg-transparent p-0 shadow-none"
+          headerClassName="pb-1"
+          bodyClassName="mt-3 border-t border-slate-200/60 pt-3 dark:border-white/10"
+          badge={
+            weightDiag.latestWeightKg !== null ? (
+              <div className="rounded-xl border border-slate-200/70 bg-white/60 px-3 py-1 text-right dark:border-white/10 dark:bg-white/[0.04]">
+                <div className="font-mono text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                  {weightDiag.latestWeightKg} kg
+                  {weightDiag.weightDelta14dKg !== null && (
+                    <span
+                      className={`ml-1.5 text-[11px] font-semibold ${
+                        weightDiag.plateauFlagged
+                          ? 'text-amber-600 dark:text-amber-300'
+                          : 'text-emerald-600 dark:text-emerald-300'
+                      }`}
+                    >
+                      ({weightDiag.weightDelta14dKg > 0 ? '+' : ''}
+                      {weightDiag.weightDelta14dKg} kg / 14d)
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100">
-                {weightDiag.latestWeightKg} kg
-                {weightDiag.weightDelta14dKg !== null && (
-                  <span
-                    className={`ml-1.5 text-[11px] font-semibold ${
-                      weightDiag.plateauFlagged
-                        ? 'text-amber-600 dark:text-amber-300'
-                        : 'text-emerald-600 dark:text-emerald-300'
-                    }`}
-                  >
-                    ({weightDiag.weightDelta14dKg > 0 ? '+' : ''}
-                    {weightDiag.weightDelta14dKg} kg / 14d)
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
+            ) : undefined
+          }
+        >
 
         <div
           className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs ${
@@ -1419,14 +1429,20 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             ))}
           </div>
         )}
+        </AppCollapsibleSection>
       </MagicCard>
 
       {/* Daily History Ledger */}
       <MagicCard className="rounded-2xl border border-slate-200/70 p-5 dark:border-white/10">
-        <h3 className="font-serif text-base font-semibold text-slate-900 dark:text-slate-100">
-          {t('progress.dailyPaperLog')} ({historyDates.length} {t('common.days')})
-        </h3>
-        <div className="mt-4 overflow-x-auto">
+        <AppCollapsibleSection
+          sectionKey="progress_daily_history"
+          title={`${t('progress.dailyPaperLog')} (${historyDates.length} ${t('common.days')})`}
+          lang={lang}
+          className="border-0 bg-transparent p-0 shadow-none"
+          headerClassName="pb-1"
+          bodyClassName="mt-3 border-t border-slate-200/60 pt-3 dark:border-white/10"
+        >
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
@@ -1496,6 +1512,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             </tbody>
           </table>
         </div>
+        </AppCollapsibleSection>
       </MagicCard>
     </div>
   );

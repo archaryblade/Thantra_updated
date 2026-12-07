@@ -304,6 +304,19 @@ export interface DailyBodyCheckIn {
   updatedAt?: number;
 }
 
+export type DailyGoalAspect = 'education' | 'hobby' | 'fitness' | 'mindset' | 'general';
+
+export interface DailyGoalItem {
+  id: string;
+  title: string;
+  aspect: DailyGoalAspect;
+  hobbyName?: string;
+  xpReward: number;
+  completed: boolean;
+  completedAt?: number;
+  createdAt: number;
+}
+
 export interface DayRecord {
   track: TrackType;
   intensity?: IntensityMode;
@@ -316,6 +329,7 @@ export interface DayRecord {
   paperSections?: DailyPaperSections;
   bodyCheckIn?: DailyBodyCheckIn;
   fitnessLog?: DailyBodyCheckIn;
+  dailyGoals?: DailyGoalItem[];
   notes?: string;
   class?: ScheduleBlock[];
   home?: ScheduleBlock[];
@@ -1040,6 +1054,9 @@ export interface WorklogDB {
   selectedEssayUnitIds?: string[];
   weightLogs?: Array<{ date: string; kg: number }>;
   labCompletedIds?: string[];
+  easterEggSeen?: boolean;
+  experimentalLabEnabled?: boolean;
+  globalLeaderboardOptIn?: boolean;
 }
 
 export interface ModelWeekSlot {

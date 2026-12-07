@@ -13,7 +13,9 @@ import type { AnimationLevel, PlanConfig, ScheduleBlock, WorklogDB } from '../ty
 import type { WakefulController } from '../hooks/useWakeful.ts';
 import type { StudyAudioToolsController } from '../hooks/useStudyAudioTools.ts';
 import type { BodyDoublingController } from '../hooks/useBodyDoubling.ts';
+import type { GlobalLeaderboardController } from '../hooks/useGlobalLeaderboard.ts';
 import type { PeerLeaderboardController } from '../lib/controllerTypes.ts';
+import type { FirebaseAuthSummary } from '../tools/types.ts';
 import {
   getSessionPresetsLocalized,
   isTemptationBundleTimerActive,
@@ -44,6 +46,8 @@ interface ToolsViewProps {
   audioTools: StudyAudioToolsController;
   bodyDoubling: BodyDoublingController;
   leaderboard: PeerLeaderboardController;
+  globalLeaderboard?: GlobalLeaderboardController;
+  auth?: FirebaseAuthSummary;
   cognitiveState: LiveCognitiveState;
   animations?: AnimationLevel;
   requestedToolId?: string | null;
@@ -82,6 +86,8 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
   audioTools,
   bodyDoubling,
   leaderboard,
+  globalLeaderboard,
+  auth,
   cognitiveState,
   animations = 'smooth',
   requestedToolId,
@@ -173,6 +179,8 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
       audioTools,
       bodyDoubling,
       leaderboard,
+      globalLeaderboard,
+      auth,
       cognitiveState,
       mutateDb,
       showToast,
@@ -203,6 +211,8 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
       audioTools,
       bodyDoubling,
       leaderboard,
+      globalLeaderboard,
+      auth,
       cognitiveState,
       db,
       globalMuted,
@@ -663,7 +673,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
                           </span>
                           {plugin.id === 'sleep_detector' && (
                             <span className="shrink-0 rounded bg-amber-500/15 px-1 py-0.5 font-mono text-[9px] font-semibold uppercase text-amber-700 dark:text-amber-300">
-                              EXP
+                              {lang === 'si' ? 'පර්යේ.' : 'EXP'}
                             </span>
                           )}
                         </span>

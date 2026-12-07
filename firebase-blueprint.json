@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "GlobalLeaderboardEntry": {
+      "title": "GlobalLeaderboardEntry",
+      "description": "Publicly queryable opt-in global study leaderboard entry strictly devoid of PII.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public scholar nickname shown on global rankings.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "trackNote": {
+          "type": "string",
+          "description": "Optional public academic track label.",
+          "maxLength": 80
+        },
+        "optedIn": {
+          "type": "boolean",
+          "description": "Whether this scholar explicitly opted into the global leaderboard."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Computed scholar level (1..500)."
+        },
+        "totalXp": {
+          "type": "number",
+          "description": "Total earned XP bounded by anti-tamper ceiling."
+        },
+        "streak": {
+          "type": "integer",
+          "description": "Current active study streak in days."
+        },
+        "weekStudyMin": {
+          "type": "number",
+          "description": "Normalized weekly focused study minutes used for server-side sorting."
+        },
+        "weekExercises": {
+          "type": "number",
+          "description": "Normalized weekly completed exercises."
+        },
+        "weekPapers": {
+          "type": "number",
+          "description": "Normalized weekly completed papers."
+        },
+        "weekXpDelta": {
+          "type": "number",
+          "description": "Normalized weekly earned XP used for primary ranking."
+        },
+        "privacy": {
+          "type": "object",
+          "description": "Five boolean opt-in metric toggles."
+        },
+        "buckets": {
+          "type": "object",
+          "description": "Timeframe buckets (day, week, month) containing privacy-masked metrics."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "displayName",
+        "optedIn",
+        "level",
+        "totalXp",
+        "streak",
+        "weekStudyMin",
+        "weekExercises",
+        "weekPapers",
+        "weekXpDelta",
+        "privacy",
+        "buckets",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommonDataset": {
+      "title": "CommonDataset",
+      "description": "Read-only public shared dataset (such as curated daily goal packs and hobby goal templates).",
+      "type": "object",
+      "properties": {
+        "datasetId": {
+          "type": "string",
+          "description": "Unique identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable dataset name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "version": {
+          "type": "integer",
+          "description": "Dataset schema version number."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Must be true for client read-only access."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded curated dataset entries."
+        }
+      },
+      "required": ["datasetId", "title", "version", "isPublic", "items"]
+    }
+  },
+  "firestore": {
+    "/leaderboard_global/{userId}": {
+      "schema": { "$ref": "#/entities/GlobalLeaderboardEntry" },
+      "description": "Opt-in global leaderboard statistics containing zero PII and owner-only writes."
+    },
+    "/common_datasets/{datasetId}": {
+      "schema": { "$ref": "#/entities/CommonDataset" },
+      "description": "Read-only shared common datasets (curated hobby & study goal packs) readable by all clients."
+    }
+  }
+}

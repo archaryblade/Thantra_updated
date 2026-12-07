@@ -47,6 +47,7 @@ interface SettingsDrawerProps {
   onUpdateUserProfile: (patch: UserProfile | null) => void;
   onReplayTour: () => void;
   onOpenSetupModal: () => void;
+  onTriggerDoomEasterEgg?: () => void;
   onClose: () => void;
   initialSection?: SettingsSection;
   highlightExperimentalNonce?: number;
@@ -76,6 +77,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   onUpdateUserProfile,
   onReplayTour,
   onOpenSetupModal,
+  onTriggerDoomEasterEgg,
   onClose,
   initialSection,
   highlightExperimentalNonce = 0,
@@ -291,6 +293,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 onUpdateUserProfile={onUpdateUserProfile}
                 onReplayTour={onReplayTour}
                 onOpenSetupModal={onOpenSetupModal}
+                onTriggerDoomEasterEgg={onTriggerDoomEasterEgg}
                 onClose={onClose}
               />
               <SettingsDataSection

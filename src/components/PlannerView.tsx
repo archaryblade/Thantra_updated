@@ -48,13 +48,15 @@ import {
   ShimmerButton,
 } from './magicui.tsx';
 import { SpotlightCard } from './reactbits.tsx';
-import { AppSelect } from './ui.tsx';
+import { AppCollapsibleSection, AppSelect } from './ui.tsx';
+import { DailyGoalTracker } from './DailyGoalTracker.tsx';
 import { MathText } from './MathText.tsx';
 import type { WizardFlow } from './GuidedTaskWizard.tsx';
 import { readSessionJSON, writeSessionJSON } from '../lib/safeStorage.ts';
 import { computeBehavioralAnalytics } from '../lib/studyEngine.ts';
 import type {
   DailyBodyCheckIn,
+  DailyGoalAspect,
   DailyPaperSections,
   FeasibilityOption,
   FocusMode,
@@ -226,6 +228,9 @@ interface PlannerViewProps {
   onUndoCoachReplan?: () => void;
   onVerifyTheoryRetrieval?: (blockId: string, response: string) => boolean;
   onClaimRecoveryQuest?: (questId: RecoveryQuestId) => void;
+  onAddDailyGoal?: (args: { title: string; aspect: DailyGoalAspect; hobbyName?: string; xpReward?: number }) => void;
+  onToggleDailyGoal?: (goalId: string) => void;
+  onDeleteDailyGoal?: (goalId: string) => void;
 }
 
 const DEFAULT_PAPER_SECTIONS: DailyPaperSections = {
@@ -513,6 +518,9 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   onUndoCoachReplan,
   onVerifyTheoryRetrieval,
   onClaimRecoveryQuest,
+  onAddDailyGoal,
+  onToggleDailyGoal,
+  onDeleteDailyGoal,
 }) => {
   const { lang } = useI18n();
   const isSi = lang === 'si';
@@ -1552,6 +1560,18 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             );
           })}
         </section>
+      )}
+
+      {/* High-Impact Daily Goal Tracker */}
+      {onAddDailyGoal && onToggleDailyGoal && onDeleteDailyGoal && (
+        <DailyGoalTracker
+          selectedDate={selectedDate}
+          goals={day?.dailyGoals || []}
+          configuredHobbies={db.routineBlueprint?.hobbies || []}
+          onAddGoal={onAddDailyGoal}
+          onToggleGoal={onToggleDailyGoal}
+          onDeleteGoal={onDeleteDailyGoal}
+        />
       )}
 
       {/* Timeline Coach: Runway, Feasibility, Subject Targets, Sleep Floor & Strength Targets */}
@@ -4078,14 +4098,19 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         <aside className="space-y-4 lg:col-span-4">
           {/* 3-Block Daily Paper Log (MCQ / Structured / Essay with Marks — clean hairline dividers, zero nested card-soup) */}
           <MagicCard className="rounded-2xl p-5">
-            <div className="flex items-center justify-between border-b border-slate-200/60 pb-3 dark:border-white/10">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {isSi ? 'දෛනික ප්‍රශ්න පත්‍ර හා ක්‍රියාත්මක සටහන' : 'Daily Paper & Execution Log'}
-              </h3>
-              <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                {isSi ? `අධ්‍යයනය ${formatDurationSec(dayStudySec, lang)}` : `${formatDurationSec(dayStudySec, lang)} study`}
-              </span>
-            </div>
+            <AppCollapsibleSection
+              sectionKey="planner_paper_log"
+              title={isSi ? 'දෛනික ප්‍රශ්න පත්‍ර හා ක්‍රියාත්මක සටහන' : 'Daily Paper & Execution Log'}
+              lang={lang}
+              className="border-0 bg-transparent p-0 shadow-none"
+              headerClassName="pb-1"
+              bodyClassName="mt-2.5 border-t border-slate-200/60 pt-3 dark:border-white/10"
+              badge={
+                <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  {isSi ? `අධ්‍යයනය ${formatDurationSec(dayStudySec, lang)}` : `${formatDurationSec(dayStudySec, lang)} study`}
+                </span>
+              }
+            >
 
             {/* Three Dedicated Paper Section Rows: MCQ, Structured, Essay */}
             <div className="mt-3 divide-y divide-slate-200/50 dark:divide-white/10">
@@ -4285,20 +4310,26 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 className="mt-1 w-full rounded-lg border border-slate-300/70 bg-white/80 px-3 py-2 text-sm text-slate-900 focus:border-[var(--accent-primary)] focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-slate-100"
               />
             </label>
+            </AppCollapsibleSection>
           </MagicCard>
 
           {/* Daily Balance & Auto-Adaptive Pacing */}
           <MagicCard className="rounded-2xl p-5">
-            <div className="flex items-center justify-between border-b border-slate-200/60 pb-3 dark:border-white/10">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {isSi ? 'දෛනික සමතුලිතතාව' : 'Daily Balance'}
-              </h3>
-              <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                {isSi
-                  ? `සි ${breakdown.theoryMin}${minUnit} · ප්‍ර ${breakdown.practiceMin}${minUnit}`
-                  : `Th ${breakdown.theoryMin}m · Pr ${breakdown.practiceMin}m`}
-              </span>
-            </div>
+            <AppCollapsibleSection
+              sectionKey="planner_daily_balance"
+              title={isSi ? 'දෛනික සමතුලිතතාව' : 'Daily Balance'}
+              lang={lang}
+              className="border-0 bg-transparent p-0 shadow-none"
+              headerClassName="pb-1"
+              bodyClassName="mt-2.5 border-t border-slate-200/60 pt-3 dark:border-white/10"
+              badge={
+                <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  {isSi
+                    ? `සි ${breakdown.theoryMin}${minUnit} · ප්‍ර ${breakdown.practiceMin}${minUnit}`
+                    : `Th ${breakdown.theoryMin}m · Pr ${breakdown.practiceMin}m`}
+                </span>
+              }
+            >
 
             <div className="mt-3 space-y-2.5">
               {pillarRows.slice(0, 5).map(([label, totMin]) => {
@@ -4416,21 +4447,25 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 )}
               </div>
             )}
+            </AppCollapsibleSection>
           </MagicCard>
 
           {/* Daily Cut & Overload Check-In */}
-          <MagicCard className="rounded-2xl p-5 space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-200/60 pb-2.5 dark:border-white/10">
-              <div className="flex items-center gap-2">
-                <Dumbbell className="accent-text h-4 w-4 shrink-0" />
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {isSi ? 'දෛනික Cut & Overload පිරික්සුම' : 'Daily Cut & Overload Check-In'}
-                </h3>
-              </div>
-              <span className="font-mono text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">
-                {bodyCheckInEval.hitsCount}/3
-              </span>
-            </div>
+          <MagicCard className="rounded-2xl p-5">
+            <AppCollapsibleSection
+              sectionKey="planner_body_checkin"
+              title={isSi ? 'දෛනික Cut & Overload පිරික්සුම' : 'Daily Cut & Overload Check-In'}
+              icon={<Dumbbell className="accent-text h-4 w-4 shrink-0" />}
+              lang={lang}
+              className="border-0 bg-transparent p-0 shadow-none"
+              headerClassName="pb-1"
+              bodyClassName="mt-2.5 space-y-3 border-t border-slate-200/60 pt-3 dark:border-white/10"
+              badge={
+                <span className="font-mono text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">
+                  {bodyCheckInEval.hitsCount}/3
+                </span>
+              }
+            >
 
             <div className="grid grid-cols-2 gap-2 text-xs">
               <button
@@ -4539,6 +4574,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 </span>
               )}
             </div>
+            </AppCollapsibleSection>
           </MagicCard>
 
           {/* Active Body Training Routine Card */}
@@ -4689,7 +4725,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       <option value="">{isSi ? 'සාමාන්‍ය / මිශ්‍ර පත්‍රය' : 'General / Full Paper'}</option>
                       {plan.units.map((u) => (
                         <option key={u.id} value={u.id}>
-                          {translateUnitCode(u.id, lang)} · {translateUnitTitle(u.title, lang)}
+                          {translateUnitCode(u.code, lang)} · {translateUnitTitle(u.id, lang, u.title)}
                         </option>
                       ))}
                     </select>

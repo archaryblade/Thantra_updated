@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Dialog, Popover, Select, Switch, Tabs } from 'radix-ui';
+import { Collapsible, Dialog, Popover, Select, Switch, Tabs } from 'radix-ui';
 import {
   Camera,
   Check,
@@ -767,3 +767,124 @@ export const AccountBar: React.FC<AccountBarProps> = ({
     </div>
   );
 };
+
+// -----------------------------------------------------------------------------
+// App-Wide Accessible Collapsible Section (Radix Collapsible + Local Persistence)
+// -----------------------------------------------------------------------------
+
+const COLLAPSIBLE_STORAGE_PREFIX = 'thantra_collapse_v1_';
+
+export function useCollapsibleState(
+  sectionKey: string,
+  defaultOpen = true
+): [boolean, (next?: boolean | ((prev: boolean) => boolean)) => void] {
+  const [open, setOpen] = useState<boolean>(() => {
+    try {
+      if (typeof localStorage === 'undefined') return defaultOpen;
+      const raw = localStorage.getItem(`${COLLAPSIBLE_STORAGE_PREFIX}${sectionKey}`);
+      if (raw === '0') return false;
+      if (raw === '1') return true;
+    } catch {
+      // ignore storage restrictions
+    }
+    return defaultOpen;
+  });
+
+  const toggle = (next?: boolean | ((prev: boolean) => boolean)) => {
+    setOpen((prev) => {
+      const resolved =
+        typeof next === 'function' ? next(prev) : typeof next === 'boolean' ? next : !prev;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(`${COLLAPSIBLE_STORAGE_PREFIX}${sectionKey}`, resolved ? '1' : '0');
+        }
+      } catch {
+        // ignore storage restrictions
+      }
+      return resolved;
+    });
+  };
+
+  return [open, toggle];
+}
+
+interface AppCollapsibleSectionProps {
+  sectionKey: string;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  icon?: React.ReactNode;
+  badge?: React.ReactNode;
+  actions?: React.ReactNode;
+  defaultOpen?: boolean;
+  lang?: Language;
+  className?: string;
+  headerClassName?: string;
+  bodyClassName?: string;
+  testId?: string;
+  children: React.ReactNode;
+}
+
+export const AppCollapsibleSection: React.FC<AppCollapsibleSectionProps> = ({
+  sectionKey,
+  title,
+  subtitle,
+  icon,
+  badge,
+  actions,
+  defaultOpen = true,
+  lang = 'en',
+  className = 'glass-panel rounded-2xl p-4 sm:p-5',
+  headerClassName = '',
+  bodyClassName = 'mt-3.5 border-t border-slate-200/60 pt-3.5 dark:border-white/10',
+  testId,
+  children,
+}) => {
+  const [open, setOpen] = useCollapsibleState(sectionKey, defaultOpen);
+  const isSi = lang === 'si';
+  const toggleLabel = open
+    ? isSi ? 'හකුළන්න' : 'Collapse'
+    : isSi ? 'විහිදුවන්න' : 'Expand';
+
+  return (
+    <Collapsible.Root
+      open={open}
+      onOpenChange={(val) => setOpen(val)}
+      data-testid={testId}
+      className={`overflow-hidden ${className}`}
+    >
+      <div className={`flex flex-wrap items-center justify-between gap-2.5 ${headerClassName}`}>
+        <Collapsible.Trigger asChild>
+          <button
+            type="button"
+            aria-label={`${toggleLabel}`}
+            className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+          >
+            {icon && <span className="shrink-0">{icon}</span>}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 text-balance">
+                  {title}
+                </span>
+                {badge}
+              </div>
+              {subtitle && (
+                <div className="muted-xs mt-0.5 truncate">{subtitle}</div>
+              )}
+            </div>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:text-slate-700 dark:text-slate-500 dark:group-hover:text-slate-200 ${
+                open ? 'rotate-180' : 'rotate-0'
+              }`}
+            />
+          </button>
+        </Collapsible.Trigger>
+        {actions && <div className="flex flex-wrap items-center gap-1.5 shrink-0">{actions}</div>}
+      </div>
+
+      <Collapsible.Content className="data-[state=closed]:hidden">
+        <div className={bodyClassName}>{children}</div>
+      </Collapsible.Content>
+    </Collapsible.Root>
+  );
+};
+

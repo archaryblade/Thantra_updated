@@ -1,5 +1,5 @@
 const SAFE_AVATAR_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i;
-export const MAX_AVATAR_DATA_URL_LENGTH = 320_000;
+export const MAX_AVATAR_DATA_URL_LENGTH = 120_000;
 export const MAX_AVATAR_FILE_BYTES = 12 * 1024 * 1024;
 
 export function isSafeAvatarDataUrl(val: unknown): val is string {

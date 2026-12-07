@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import type { TabKey, WorklogDB } from '../types.ts';
 import { useI18n } from '../hooks/useI18n.ts';
-import { getVisibleToolPlugins, resolveEnabledToolIds } from '../tools/index.ts';
+import { getVisibleToolPlugins, isExperimentalEnabled, resolveEnabledToolIds } from '../tools/index.ts';
 import { BUILTIN_FORMULAS } from '../tools/formulaSheetTool.tsx';
 import { getSessionPresetsLocalized, type SessionPresetId } from '../lib/studyEngine.ts';
 import { AppDialog } from './ui.tsx';
@@ -268,8 +268,11 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           onNavigateTab('progress');
           onClose();
         },
-      },
-      {
+      }
+    );
+
+    if (isExperimentalEnabled(db)) {
+      items.push({
         id: 'nav_lab',
         group: grpNav,
         title: t('nav.lab'),
@@ -282,8 +285,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           onNavigateTab('lab');
           onClose();
         },
-      }
-    );
+      });
+    }
 
     const customFormulas = db.formulaCards || [];
     const seenIds = new Set(customFormulas.map((f) => f.id));

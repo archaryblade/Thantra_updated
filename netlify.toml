@@ -9,6 +9,12 @@
     Cache-Control = "public, max-age=31536000, immutable"
 
 [[headers]]
+  for = "/doom/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
   for = "/mediapipe-wasm/*"
   [headers.values]
     Cache-Control = "public, max-age=604800"

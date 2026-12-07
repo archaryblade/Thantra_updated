@@ -153,3 +153,64 @@ export function applySignedAuditEntry(draft: WorklogDB, args: { signed: AuditCha
       : e
   );
 }
+
+export function addDailyGoal(
+  draft: WorklogDB,
+  plan: PlanConfig,
+  args: {
+    date: string;
+    title: string;
+    aspect: import('../types.ts').DailyGoalAspect;
+    hobbyName?: string;
+    xpReward?: number;
+  }
+): import('../types.ts').DailyGoalItem | null {
+  const title = args.title.trim().slice(0, 140);
+  if (!title) return null;
+  const d = ensureDayRecord(draft, args.date, plan);
+  const existing = d.dailyGoals || [];
+  if (existing.length >= 25) return null;
+  const xpReward = Math.max(20, Math.min(300, Math.round(Number(args.xpReward) || 110)));
+  const item: import('../types.ts').DailyGoalItem = {
+    id: `dg_${nowMs().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    title,
+    aspect: args.aspect,
+    ...(args.hobbyName ? { hobbyName: args.hobbyName.trim().slice(0, 60) } : {}),
+    xpReward,
+    completed: false,
+    createdAt: nowMs(),
+  };
+  d.dailyGoals = [item, ...existing];
+  return item;
+}
+
+export function toggleDailyGoal(
+  draft: WorklogDB,
+  plan: PlanConfig,
+  args: { date: string; goalId: string }
+): { completed: boolean; xpReward: number; title: string } | null {
+  const d = ensureDayRecord(draft, args.date, plan);
+  const list = d.dailyGoals || [];
+  let outcome: { completed: boolean; xpReward: number; title: string } | null = null;
+  d.dailyGoals = list.map((g) => {
+    if (g.id !== args.goalId) return g;
+    const nextDone = !g.completed;
+    outcome = { completed: nextDone, xpReward: g.xpReward, title: g.title };
+    return {
+      ...g,
+      completed: nextDone,
+      completedAt: nextDone ? nowMs() : undefined,
+    };
+  });
+  return outcome;
+}
+
+export function deleteDailyGoal(
+  draft: WorklogDB,
+  plan: PlanConfig,
+  args: { date: string; goalId: string }
+): void {
+  const d = ensureDayRecord(draft, args.date, plan);
+  d.dailyGoals = (d.dailyGoals || []).filter((g) => g.id !== args.goalId);
+}
+

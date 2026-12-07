@@ -28,6 +28,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Toaster, toast as sonnerToast } from 'sonner';
 import type {
   CategoryId,
+  DailyGoalAspect,
   FeasibilityOption,
   FocusMode,
   IntensityMode,
@@ -45,6 +46,7 @@ import type {
   UnitMarkYear,
   WorklogDB,
 } from './types.ts';
+import type { User } from 'firebase/auth';
 import { ensureDayRecord, hasAnyScheduleSource, resetLogsOnly, resetPlansOnly } from './lib/migrate.ts';
 import { createBlankPlanConfig, createEmptyWorklogDb, parseDataImportJson } from './lib/planImport.ts';
 import {
@@ -148,6 +150,19 @@ import { CursorOverlay } from './components/CursorOverlay.tsx';
 import { useWakeful } from './hooks/useWakeful.ts';
 import { useBodyDoubling } from './hooks/useBodyDoubling.ts';
 import { usePeerLeaderboard } from './hooks/usePeerLeaderboard.ts';
+import { useGlobalLeaderboard } from './hooks/useGlobalLeaderboard.ts';
+import {
+  signInWithGooglePopup,
+  signOutFirebase,
+  subscribeFirebaseAuth,
+} from './services/firebase.ts';
+import {
+  hydrateDoomEasterEggIdbLock,
+  isDoomEasterEggDisabledClient,
+  markDoomEasterEggSeenClient,
+} from './lib/doomEasterEgg.ts';
+import { DoomEasterEggModal } from './components/DoomEasterEggModal.tsx';
+import type { FirebaseAuthSummary } from './tools/types.ts';
 import {
   appendAuditChainEntry,
   buildIcsCalendar,
@@ -255,7 +270,13 @@ export default function App() {
   const [showFocusOverlay, setShowFocusOverlay] = useState(false);
   const [showAcademicSetup, setShowAcademicSetup] = useState(false);
   const [showFeatureTour, setShowFeatureTour] = useState(false);
+  const [showDoomEasterEgg, setShowDoomEasterEgg] = useState(false);
   const [confirmEndDay, setConfirmEndDay] = useState(false);
+  const [firebaseAuthState, setFirebaseAuthState] = useState<{ ready: boolean; user: User | null }>({
+    ready: false,
+    user: null,
+  });
+  const [authSyncing, setAuthSyncing] = useState(false);
   const [wizardState, setWizardState] = useState<{
     open: boolean;
     flow: WizardFlow;
@@ -297,6 +318,13 @@ export default function App() {
   storageModeRef.current = storageMode;
   selectedDateRef.current = selectedDate;
 
+  useEffect(() => {
+    const unsub = subscribeFirebaseAuth((state) => {
+      setFirebaseAuthState(state);
+    });
+    return unsub;
+  }, []);
+
   const leaderboard = usePeerLeaderboard({
     db: db ?? createEmptyWorklogDb(),
     plan: plan ?? createBlankPlanConfig(),
@@ -304,6 +332,18 @@ export default function App() {
     studyRoomInRoom: bodyDoubling.inRoom,
     studyRoomChatCount: bodyDoubling.chatMessages.length,
     displayNameFallback: bodyDoubling.displayName,
+  });
+
+  const globalLeaderboard = useGlobalLeaderboard({
+    authReady: firebaseAuthState.ready,
+    uid: firebaseAuthState.user?.uid ?? null,
+    emailVerified: Boolean(firebaseAuthState.user?.emailVerified),
+    fallbackDisplayName:
+      db?.userProfile?.displayName?.trim() ||
+      firebaseAuthState.user?.displayName ||
+      bodyDoubling.displayName,
+    db: db ?? createEmptyWorklogDb(),
+    plan: plan ?? createBlankPlanConfig(),
   });
 
   const openNormalSettings = useCallback(() => {
@@ -389,7 +429,11 @@ export default function App() {
   useEffect(() => {
     const onHash = () => {
       const parsed = parseRouteFromHash();
-      setTab(parsed.tab);
+      const targetTab =
+        parsed.tab === 'lab' && !dbRef.current?.experimentalFeaturesEnabled
+          ? 'planner'
+          : parsed.tab;
+      setTab(targetTab);
       if (parsed.toolId) {
         setActiveToolIdRoute(parsed.toolId);
         setRequestedToolId(parsed.toolId);
@@ -398,6 +442,12 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  useEffect(() => {
+    if (db && tab === 'lab' && !db.experimentalFeaturesEnabled) {
+      setTab('planner');
+    }
+  }, [db, tab]);
 
   const appearance = useMemo(() => resolveAppearance(db?.appearance), [db?.appearance]);
 
@@ -651,18 +701,86 @@ export default function App() {
   const handleToggleExperimentalFeatures = useCallback(
     (enabled: boolean) => {
       mutateDb((draft) => profile.setExperimentalFeatures(draft, { enabled }));
+      if (!enabled && tabRef.current === 'lab') {
+        navigateTab('planner');
+      }
       showToast(
         enabled
           ? lang === 'si'
-            ? 'පර්යේෂණාත්මක විශේෂාංග සක්‍රීය කරන ලදී — Whiteboard, Extra සහ App & AI Portal දැන් විවෘතයි.'
-            : 'Experimental features enabled — Whiteboard, Extra, and App & AI Portal are now available in Tools.'
+            ? 'පර්යේෂණාත්මක විශේෂාංග සක්‍රීය කරන ලදී — අතථ්‍ය විද්‍යාගාරය, Whiteboard, Extra සහ App & AI Portal දැන් විවෘතයි.'
+            : 'Experimental features enabled — Virtual Science Lab, Whiteboard, Extra, and App & AI Portal are now unlocked.'
           : lang === 'si'
             ? 'පර්යේෂණාත්මක විශේෂාංග අක්‍රීය කරන ලදී.'
             : 'Experimental features disabled.'
       );
     },
-    [lang, mutateDb, showToast]
+    [lang, mutateDb, navigateTab, showToast]
   );
+
+  const firebaseAuthSummary: FirebaseAuthSummary = useMemo(
+    () => ({
+      ready: firebaseAuthState.ready,
+      signedIn: Boolean(firebaseAuthState.user),
+      uid: firebaseAuthState.user?.uid ?? null,
+      email: firebaseAuthState.user?.email ?? null,
+      emailVerified: Boolean(firebaseAuthState.user?.emailVerified),
+      displayName: firebaseAuthState.user?.displayName ?? null,
+      photoUrl: firebaseAuthState.user?.photoURL ?? null,
+      syncing: authSyncing || globalLeaderboard.publishing,
+      lastSyncedAt: globalLeaderboard.lastPublishedAt,
+      onSignInGoogle: async () => {
+        setAuthSyncing(true);
+        try {
+          const user = await signInWithGooglePopup();
+          if (user) {
+            showToast(
+              lang === 'si'
+                ? 'Google ගිණුම සමඟ ප්‍රවේශ විය (ගෝලීය ප්‍රමුඛතා පුවරුව සඳහා පමණි).'
+                : 'Signed in with Google for Global Leaderboard.'
+            );
+          }
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : String(err));
+        } finally {
+          setAuthSyncing(false);
+        }
+      },
+      onSignOut: async () => {
+        setAuthSyncing(true);
+        try {
+          await signOutFirebase();
+          showToast(lang === 'si' ? 'Google ගිණුමෙන් පිටවිය.' : 'Signed out of Google.');
+        } finally {
+          setAuthSyncing(false);
+        }
+      },
+    }),
+    [
+      authSyncing,
+      firebaseAuthState.ready,
+      firebaseAuthState.user,
+      globalLeaderboard.lastPublishedAt,
+      globalLeaderboard.publishing,
+      lang,
+      showToast,
+    ]
+  );
+
+  const handleTriggerDoomEasterEgg = useCallback(() => {
+    const cur = dbRef.current;
+    if (!cur || cur.easterEggSeen || isDoomEasterEggDisabledClient()) return;
+    markDoomEasterEggSeenClient();
+    const draft = cloneDb(cur);
+    draft.easterEggSeen = true;
+    draft.updated = Date.now();
+    dbRef.current = draft;
+    setDb(draft);
+    if (isAutosaveActive(draft)) {
+      saveLocalBackupSync(draft);
+      persistDb(draft, storageModeRef.current, true);
+    }
+    setShowDoomEasterEgg(true);
+  }, [persistDb]);
 
   const i18nVal = useMemo(
     () => ({
@@ -1009,6 +1127,15 @@ export default function App() {
         setLoading(false);
       }
     })();
+    hydrateDoomEasterEggIdbLock(() => {
+      const cur = dbRef.current;
+      if (cur && !cur.easterEggSeen) {
+        const locked = cloneDb(cur);
+        locked.easterEggSeen = true;
+        dbRef.current = locked;
+        setDb(locked);
+      }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -2178,7 +2305,9 @@ export default function App() {
                       ['planner', t('nav.planner'), CalendarDays],
                       ['syllabus', t('nav.syllabus'), BookOpen],
                       ['progress', t('nav.progress'), BarChart3],
-                      ['lab', t('nav.lab'), FlaskConical],
+                      ...(db.experimentalFeaturesEnabled
+                        ? [['lab', t('nav.lab'), FlaskConical] as [TabKey, string, typeof CalendarDays]]
+                        : []),
                       ['tools', t('nav.tools'), Wrench],
                     ] as Array<[TabKey, string, typeof CalendarDays]>
                   ).map(([k, label, Icon]) => {
@@ -2539,7 +2668,9 @@ export default function App() {
                   ['planner', t('nav.planner'), CalendarDays],
                   ['syllabus', t('nav.syllabus'), BookOpen],
                   ['progress', t('nav.progress'), BarChart3],
-                  ['lab', t('nav.lab'), FlaskConical],
+                  ...(db.experimentalFeaturesEnabled
+                    ? [['lab', t('nav.lab'), FlaskConical] as [TabKey, string, typeof CalendarDays]]
+                    : []),
                   ['tools', t('nav.tools'), Wrench],
                 ] as Array<[TabKey, string, typeof CalendarDays]>
               ).map(([k, label, Icon]) => {
@@ -2660,7 +2791,9 @@ export default function App() {
                     ['planner', t('nav.planner')],
                     ['syllabus', t('nav.syllabus')],
                     ['progress', t('nav.progress')],
-                    ['lab', t('nav.lab')],
+                    ...(db.experimentalFeaturesEnabled
+                      ? [['lab', t('nav.lab')] as [TabKey, string]]
+                      : []),
                     ['tools', t('nav.tools')],
                   ] as Array<[TabKey, string]>
                 ).map(([k, label]) => {
@@ -2766,7 +2899,9 @@ export default function App() {
                 ['planner', t('nav.planner'), CalendarDays],
                 ['syllabus', t('nav.syllabus'), BookOpen],
                 ['progress', t('nav.progress'), BarChart3],
-                ['lab', t('nav.lab'), FlaskConical],
+                ...(db.experimentalFeaturesEnabled
+                  ? [['lab', t('nav.lab'), FlaskConical] as [TabKey, string, typeof CalendarDays]]
+                  : []),
                 ['tools', t('nav.tools'), Wrench],
               ] as Array<[TabKey, string, typeof CalendarDays]>
             ).map(([k, label, Icon]) => {
@@ -2853,7 +2988,9 @@ export default function App() {
                     ['planner', t('nav.planner')],
                     ['syllabus', t('nav.syllabus')],
                     ['progress', t('nav.progress')],
-                    ['lab', t('nav.lab')],
+                    ...(db.experimentalFeaturesEnabled
+                      ? [['lab', t('nav.lab')] as [TabKey, string]]
+                      : []),
                     ['tools', t('nav.tools')],
                   ] as Array<[TabKey, string]>
                 ).map(([k, label]) => {
@@ -3227,6 +3364,38 @@ export default function App() {
                 showToast(lang === 'si' ? 'පෙර සැලසුම ප්‍රතිසාධනය කළා.' : 'Reverted to pre-replan schedule.');
               }
             }}
+            onAddDailyGoal={(args: { title: string; aspect: DailyGoalAspect; hobbyName?: string; xpReward?: number }) => {
+              let addedTitle = '';
+              mutateDb((draft, p) => {
+                const goal = progress.addDailyGoal(draft, p, { date: selectedDate, ...args });
+                if (goal) addedTitle = goal.title;
+              });
+              if (addedTitle) {
+                showToast(
+                  lang === 'si'
+                    ? `දෛනික ඉලක්කය එක් කළා: "${addedTitle}"`
+                    : `Daily goal added: "${addedTitle}"`
+                );
+              }
+            }}
+            onToggleDailyGoal={(goalId: string) => {
+              let outcome: { completed: boolean; xpReward: number; title: string } | null = null;
+              mutateDb((draft, p) => {
+                outcome = progress.toggleDailyGoal(draft, p, { date: selectedDate, goalId });
+              });
+              const toggled = outcome as { completed: boolean; xpReward: number; title: string } | null;
+              if (toggled?.completed) {
+                playCompleteTone();
+                showToast(
+                  lang === 'si'
+                    ? `ඉලක්කය සම්පූර්ණයි! +${toggled.xpReward} ප්‍රසාද ලකුණු`
+                    : `Daily goal complete! +${toggled.xpReward} bonus XP`
+                );
+              }
+            }}
+            onDeleteDailyGoal={(goalId: string) => {
+              mutateDb((draft, p) => progress.deleteDailyGoal(draft, p, { date: selectedDate, goalId }));
+            }}
           />
         )}
 
@@ -3313,6 +3482,8 @@ export default function App() {
             audioTools={audioTools}
             bodyDoubling={bodyDoubling}
             leaderboard={leaderboard}
+            globalLeaderboard={globalLeaderboard}
+            auth={firebaseAuthSummary}
             cognitiveState={cognitiveState}
             animations={appearance.animations}
             requestedToolId={requestedToolId}
@@ -3337,7 +3508,7 @@ export default function App() {
           />
         )}
 
-        {tab === 'lab' && (
+        {tab === 'lab' && Boolean(db.experimentalFeaturesEnabled) && (
           <LabView
             db={db}
             subject={labSubject}
@@ -3512,6 +3683,7 @@ export default function App() {
             }}
             onReplayTour={() => setShowFeatureTour(true)}
             onOpenSetupModal={() => setShowAcademicSetup(true)}
+            onTriggerDoomEasterEgg={handleTriggerDoomEasterEgg}
             initialSection={settingsInitialSection}
             highlightExperimentalNonce={highlightExperimentalNonce}
             onClose={() => {
@@ -3737,13 +3909,15 @@ export default function App() {
                   >
                     <BarChart3 className="h-[18px] w-[18px] stroke-[1.75]" />
                   </DockIcon>
-                  <DockIcon
-                    title={t('nav.lab')}
-                    active={tab === 'lab'}
-                    onClick={() => navigateTab('lab')}
-                  >
-                    <FlaskConical className="h-[18px] w-[18px] stroke-[1.75]" />
-                  </DockIcon>
+                  {Boolean(db.experimentalFeaturesEnabled) && (
+                    <DockIcon
+                      title={t('nav.lab')}
+                      active={tab === 'lab'}
+                      onClick={() => navigateTab('lab')}
+                    >
+                      <FlaskConical className="h-[18px] w-[18px] stroke-[1.75]" />
+                    </DockIcon>
+                  )}
                   <DockIcon
                     title={t('nav.tools')}
                     active={tab === 'tools' && !activeToolIdRoute}
@@ -3849,6 +4023,10 @@ export default function App() {
           onOpenSettings={openNormalSettings}
           onExportIcs={handleExportIcs}
         />
+      )}
+
+      {showDoomEasterEgg && (
+        <DoomEasterEggModal onClose={() => setShowDoomEasterEgg(false)} />
       )}
 
       {appearance.showScrollTopButton !== false &&

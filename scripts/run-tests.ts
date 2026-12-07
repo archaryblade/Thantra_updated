@@ -63,11 +63,23 @@ import {
   shouldAutoUpdateBuiltinSyllabus,
 } from '../src/lib/builtinSyllabus.ts';
 import {
+  TOOL_PLUGINS,
   getDefaultEnabledToolIds,
   getExperimentalToolPlugins,
   getVisibleToolPlugins,
   isExperimentalEnabled,
 } from '../src/tools/index.ts';
+import {
+  DAILY_GOAL_PACKS,
+  HOBBY_NAME_SI,
+  INBUILT_HOBBY_NAMES,
+  matchDailyGoalSuggestions,
+} from '../src/lib/dailyGoals.ts';
+import {
+  addDailyGoal,
+  deleteDailyGoal,
+  toggleDailyGoal,
+} from '../src/commands/progress.ts';
 import {
   WEEKLY_SPRINT_CAP_XP,
   computeDaySubjectBreakdown,
@@ -3167,6 +3179,75 @@ async function main() {
       cleanObs.mIceWeighedG
     );
     assert.ok(lfWithoutCc < cleanObs.studentExpectedLfKjKg);
+  });
+
+  await test('52. Daily Goal Tracker XP, 8 inbuilt hobby packs, Lab default gating, Doom monotonic lock & Leaderboard naming', () => {
+    // 1. All 8 inbuilt hobbies exist with Sinhala labels & dedicated goal templates
+    assert.equal(INBUILT_HOBBY_NAMES.length, 8);
+    const expectedHobbies = [
+      'Reading',
+      'Coding / Side Project',
+      'Music / Instrument',
+      'Art / Sketching',
+      'Gaming / Esports',
+      'Language Learning',
+      'Journaling & Reflection',
+      'Photography / Design',
+    ];
+    for (const hobby of expectedHobbies) {
+      assert.ok(INBUILT_HOBBY_NAMES.includes(hobby as (typeof INBUILT_HOBBY_NAMES)[number]));
+      assert.ok(Boolean(HOBBY_NAME_SI[hobby]), `Missing Sinhala label for ${hobby}`);
+      const packItems = DAILY_GOAL_PACKS.filter((tpl) => tpl.hobbyName === hobby);
+      assert.ok(packItems.length >= 2, `Expected >=2 goal packs for ${hobby}`);
+    }
+
+    // 2. Keyword matching suggests Coding / Reading / Music goals cleanly
+    const codingMatches = matchDailyGoalSuggestions({ query: 'coding' });
+    assert.ok(codingMatches.length > 0);
+    assert.equal(codingMatches[0].hobbyName, 'Coding / Side Project');
+
+    const musicMatches = matchDailyGoalSuggestions({ query: 'guitar' });
+    assert.ok(musicMatches.some((m) => m.hobbyName === 'Music / Instrument'));
+
+    // 3. Daily goals credit bonus XP cleanly on completion and revert when unchecked or deleted
+    const db = createEmptyWorklogDb();
+    const today = getTodayKey();
+    const baseStats = computeStats(db, plan);
+    const goal = addDailyGoal(db, plan, {
+      date: today,
+      title: 'Ship one clean parser fix',
+      aspect: 'hobby',
+      hobbyName: 'Coding / Side Project',
+      xpReward: 150,
+    });
+    assert.ok(goal);
+    assert.equal(computeStats(db, plan).xp, baseStats.xp);
+
+    const toggledDone = toggleDailyGoal(db, plan, { date: today, goalId: goal!.id });
+    assert.equal(toggledDone?.completed, true);
+    assert.equal(computeStats(db, plan).xp, baseStats.xp + 300);
+
+    const weekSprint = computeWeeklySprintStats(db, plan, today);
+    assert.ok(weekSprint.earnedXp >= 150);
+
+    toggleDailyGoal(db, plan, { date: today, goalId: goal!.id });
+    assert.equal(computeStats(db, plan).xp, baseStats.xp);
+
+    deleteDailyGoal(db, plan, { date: today, goalId: goal!.id });
+    assert.equal(db.days[today]?.dailyGoals?.length ?? 0, 0);
+
+    // 4. Virtual Lab gated behind Experimental Features by default & monotonic easterEggSeen preserved
+    assert.equal(Boolean(db.experimentalFeaturesEnabled), false);
+    assert.equal(Boolean(db.easterEggSeen), false);
+    const sanitizedLock = sanitizeWorklogDB({ ...db, easterEggSeen: true }, plan);
+    assert.equal(sanitizedLock.easterEggSeen, true);
+
+    // 5. Leaderboard tool is renamed to Leaderboard in EN & SI
+    const lbPlugin = TOOL_PLUGINS.find((p) => p.id === 'leaderboard');
+    assert.ok(lbPlugin);
+    assert.equal(lbPlugin?.name, 'Leaderboard');
+    assert.equal(translateWith('en', 'tool.leaderboard.title'), 'Leaderboard');
+    assert.equal(translateWith('si', 'tool.leaderboard.title'), 'ප්‍රමුඛතා පුවරුව');
   });
 
   console.log(`\nALL ${passed} TEST SUITES PASSED`);

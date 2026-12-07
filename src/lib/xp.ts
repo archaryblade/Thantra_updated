@@ -497,6 +497,14 @@ export function computeStats(db: WorklogDB, plan: PlanConfig): ProgressStats {
       }
     }
 
+    for (const g of day.dailyGoals || []) {
+      if (g && g.completed) {
+        const gXp = clamp(Math.round(Number(g.xpReward) || 100), 20, 300);
+        dayPosXp += gXp;
+        dayHadWork = true;
+      }
+    }
+
     const dayModeMult = modeMultOf(day.intensity || db.intensity);
     positiveBlockXp += dayPosXp * dayModeMult;
     missedBlockPenaltyXp += dayNegXp;
@@ -598,7 +606,7 @@ export function computeStats(db: WorklogDB, plan: PlanConfig): ProgressStats {
     xpGainMultiplier;
   const al = baseAl + rawAlGain + xpAlJump - alPenalty;
 
-  const clamp = (val: number, lo: number, hi: number) =>
+  const clampFixed = (val: number, lo: number, hi: number) =>
     Math.min(hi, Math.max(lo, Number(val.toFixed(1))));
 
   const targetExamDate = db.routineBlueprint?.targetExamDate || plan.meta?.examDate || '';
@@ -615,9 +623,9 @@ export function computeStats(db: WorklogDB, plan: PlanConfig): ProgressStats {
   const papersRemaining = Math.max(0, paperGoal - eqPapers);
 
   return {
-    term: clamp(term, 0, 99),
-    vt: clamp(vtScore, 0, 99),
-    al: clamp(al, 0, 100),
+    term: clampFixed(term, 0, 99),
+    vt: clampFixed(vtScore, 0, 99),
+    al: clampFixed(al, 0, 100),
     xpAlJump,
     vtN,
     papers,
@@ -797,6 +805,13 @@ export function computeWeeklySprintStats(
         if (blk.cat === 'recall' || (blk.mistakeIds && blk.mistakeIds.length > 0)) {
           recallBlocksDone++;
         }
+      }
+    }
+    for (const g of day.dailyGoals || []) {
+      if (g && g.completed) {
+        const gXp = clamp(Math.round(Number(g.xpReward) || 100), 20, 300);
+        rawEarnedSum += gXp * mult;
+        activeDaySet.add(dk);
       }
     }
   }
