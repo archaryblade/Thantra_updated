@@ -4026,7 +4026,10 @@ export default function App() {
       )}
 
       {showDoomEasterEgg && (
-        <DoomEasterEggModal onClose={() => setShowDoomEasterEgg(false)} />
+        <DoomEasterEggModal
+          initialMuted={Boolean(db.soundMuted)}
+          onClose={() => setShowDoomEasterEgg(false)}
+        />
       )}
 
       {appearance.showScrollTopButton !== false &&

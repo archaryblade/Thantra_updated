@@ -1,4 +1,4 @@
-import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
   getAuth,
@@ -12,6 +12,7 @@ import {
   doc,
   getDocFromServer,
   getFirestore,
+  initializeFirestore,
   type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -49,8 +50,17 @@ let connectionTested = false;
 
 function initFirebaseServices(): { app: FirebaseApp; db: Firestore; auth: Auth } {
   if (!appInstance) {
-    appInstance = initializeApp(firebaseConfig);
-    firestoreInstance = getFirestore(appInstance, firebaseConfig.firestoreDatabaseId);
+    const existingApps = getApps();
+    appInstance = existingApps.length > 0 ? existingApps[0] : initializeApp(firebaseConfig);
+    try {
+      firestoreInstance = initializeFirestore(
+        appInstance,
+        { experimentalForceLongPolling: true },
+        firebaseConfig.firestoreDatabaseId
+      );
+    } catch {
+      firestoreInstance = getFirestore(appInstance, firebaseConfig.firestoreDatabaseId);
+    }
     authInstance = getAuth(appInstance);
   }
   return {

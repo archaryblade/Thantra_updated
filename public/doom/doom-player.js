@@ -1,26 +1,30 @@
 (() => {
   const DOOM_WIDTH = 640;
   const DOOM_HEIGHT = 400;
+  const KEY_FIRE = 0x9d;
+  const KEY_LEFT = 0xac;
+  const KEY_RIGHT = 0xae;
+  const KEY_ESCAPE = 27;
 
   const canvas = document.getElementById('doom-canvas');
-  const statusEl = document.getElementById('doom-status');
   const overlayEl = document.getElementById('doom-overlay');
-  const btnPause = document.getElementById('btn-pause');
-  const btnRestart = document.getElementById('btn-restart');
-  const btnExit = document.getElementById('btn-exit');
   const ctx = canvas ? canvas.getContext('2d', { alpha: false }) : null;
 
   let memory = new WebAssembly.Memory({ initial: 108 });
   let exportsRef = null;
   let rafId = 0;
-  let paused = false;
   let stopped = false;
   let lastStepAt = 0;
+  let lastEscAt = 0;
+  let turnReleaseTimer = 0;
+  let activeTurnKey = 0;
   let imageData = ctx ? ctx.createImageData(DOOM_WIDTH, DOOM_HEIGHT) : null;
   const pressedDoomKeys = new Set();
 
   function setStatus(text) {
-    if (statusEl) statusEl.textContent = text;
+    if (overlayEl && !overlayEl.hidden) {
+      overlayEl.textContent = text;
+    }
   }
 
   function decodeString(ptr, len) {
@@ -37,11 +41,11 @@
     const k = e.key;
     switch (k) {
       case 'ArrowLeft':
-        return 0xac;
+        return KEY_LEFT;
       case 'ArrowUp':
         return 0xad;
       case 'ArrowRight':
-        return 0xae;
+        return KEY_RIGHT;
       case 'ArrowDown':
         return 0xaf;
       case 'w':
@@ -52,19 +56,19 @@
         return 0xaf;
       case 'a':
       case 'A':
-        return 0xac;
+        return KEY_LEFT;
       case 'd':
       case 'D':
-        return 0xae;
+        return KEY_RIGHT;
       case 'Enter':
         return 13;
       case 'Escape':
-        return 27;
+        return KEY_ESCAPE;
       case ' ':
       case 'Spacebar':
         return 32;
       case 'Control':
-        return 0x9d;
+        return KEY_FIRE;
       case 'Shift':
         return 0xb6;
       case 'Alt':
@@ -96,18 +100,29 @@
       sendKey(1, code);
     }
     pressedDoomKeys.clear();
+    if (activeTurnKey) {
+      sendKey(1, activeTurnKey);
+      activeTurnKey = 0;
+    }
+    if (turnReleaseTimer) {
+      window.clearTimeout(turnReleaseTimer);
+      turnReleaseTimer = 0;
+    }
   }
 
   function frameLoop(now) {
     if (stopped) return;
     rafId = window.requestAnimationFrame(frameLoop);
-    if (paused || !exportsRef || typeof exportsRef.doom_loop_step !== 'function') return;
+    if (!exportsRef || typeof exportsRef.doom_loop_step !== 'function') return;
     if (now - lastStepAt < 26) return; // Cap around ~35Hz Doom tic cadence
     lastStepAt = now;
     try {
       exportsRef.doom_loop_step();
     } catch (err) {
-      setStatus(`Halted: ${err instanceof Error ? err.message : String(err)}`);
+      if (overlayEl) {
+        overlayEl.hidden = false;
+        overlayEl.textContent = `Halted: ${err instanceof Error ? err.message : String(err)}`;
+      }
       stopped = true;
     }
   }
@@ -115,11 +130,11 @@
   async function bootDoom() {
     if (!canvas || !ctx) return;
     stopped = false;
-    paused = false;
-    if (btnPause) btnPause.textContent = 'Pause';
     releaseAllKeys();
-    setStatus('Loading doom.wasm...');
-    if (overlayEl) overlayEl.hidden = false;
+    if (overlayEl) {
+      overlayEl.hidden = false;
+      overlayEl.textContent = 'Loading doom.wasm...';
+    }
 
     memory = new WebAssembly.Memory({ initial: 108 });
     imageData = ctx.createImageData(DOOM_WIDTH, DOOM_HEIGHT);
@@ -185,7 +200,6 @@
         exportsRef.main();
       }
       if (overlayEl) overlayEl.hidden = true;
-      setStatus('Running · Click canvas to focus keyboard');
       canvas.focus();
       window.cancelAnimationFrame(rafId);
       rafId = window.requestAnimationFrame(frameLoop);
@@ -195,9 +209,43 @@
     }
   }
 
+  function exitChamber() {
+    window.cancelAnimationFrame(rafId);
+    stopped = true;
+    releaseAllKeys();
+    try {
+      if (document.pointerLockElement === canvas) {
+        document.exitPointerLock?.();
+      }
+    } catch {
+      // Ignore pointer lock exit errors
+    }
+    window.parent?.postMessage({ type: 'thantra-doom-exit' }, '*');
+  }
+
   window.addEventListener(
     'keydown',
     (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        const now = Date.now();
+        if (document.pointerLockElement === canvas) {
+          try {
+            document.exitPointerLock?.();
+          } catch {
+            // Ignore pointer lock errors
+          }
+          lastEscAt = now;
+          window.parent?.postMessage({ type: 'thantra-doom-escape-arm' }, '*');
+        } else if (now - lastEscAt <= 1500) {
+          exitChamber();
+          return;
+        } else {
+          lastEscAt = now;
+          window.parent?.postMessage({ type: 'thantra-doom-escape-arm' }, '*');
+        }
+      }
+
       const code = doomKeyCodeFromEvent(e);
       if (!code) return;
       if (
@@ -227,36 +275,61 @@
     releaseAllKeys();
   });
 
+  window.addEventListener('message', (event) => {
+    if (event.origin && event.origin !== window.location.origin) return;
+    const payload = event.data;
+    if (payload && payload.type === 'thantra-doom-audio') {
+      // Reserved for WebAudio mute state sync
+      void payload.muted;
+    }
+  });
+
   if (canvas) {
-    canvas.addEventListener('pointerdown', () => {
+    canvas.addEventListener('pointerdown', (e) => {
       canvas.focus();
+      if (document.pointerLockElement !== canvas) {
+        try {
+          const lockResult = canvas.requestPointerLock?.();
+          if (lockResult && typeof lockResult.catch === 'function') {
+            lockResult.catch(() => {});
+          }
+        } catch {
+          // Ignore pointer lock errors in restricted iframes
+        }
+      }
+      if (e.button === 0 && !pressedDoomKeys.has(KEY_FIRE)) {
+        pressedDoomKeys.add(KEY_FIRE);
+        sendKey(0, KEY_FIRE);
+      }
     });
-  }
 
-  if (btnPause) {
-    btnPause.addEventListener('click', () => {
-      paused = !paused;
-      btnPause.textContent = paused ? 'Resume' : 'Pause';
-      setStatus(paused ? 'Paused' : 'Running · Click canvas to focus keyboard');
-      if (paused) releaseAllKeys();
-      else canvas?.focus();
+    canvas.addEventListener('pointerup', (e) => {
+      if (e.button === 0 && pressedDoomKeys.has(KEY_FIRE)) {
+        pressedDoomKeys.delete(KEY_FIRE);
+        sendKey(1, KEY_FIRE);
+      }
     });
-  }
 
-  if (btnRestart) {
-    btnRestart.addEventListener('click', () => {
-      window.cancelAnimationFrame(rafId);
-      stopped = true;
-      void bootDoom();
-    });
-  }
-
-  if (btnExit) {
-    btnExit.addEventListener('click', () => {
-      window.cancelAnimationFrame(rafId);
-      stopped = true;
-      releaseAllKeys();
-      window.parent?.postMessage({ type: 'thantra-doom-exit' }, '*');
+    canvas.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement !== canvas) return;
+      const dx = e.movementX || 0;
+      if (Math.abs(dx) < 2) return;
+      const turnKey = dx < 0 ? KEY_LEFT : KEY_RIGHT;
+      if (activeTurnKey && activeTurnKey !== turnKey) {
+        sendKey(1, activeTurnKey);
+      }
+      if (activeTurnKey !== turnKey) {
+        activeTurnKey = turnKey;
+        sendKey(0, turnKey);
+      }
+      if (turnReleaseTimer) window.clearTimeout(turnReleaseTimer);
+      turnReleaseTimer = window.setTimeout(() => {
+        if (activeTurnKey) {
+          sendKey(1, activeTurnKey);
+          activeTurnKey = 0;
+        }
+        turnReleaseTimer = 0;
+      }, Math.min(95, Math.max(28, Math.abs(dx) * 3)));
     });
   }
 

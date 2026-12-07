@@ -23,7 +23,7 @@ import type {
 import { getExperimentalToolPlugins } from '../../tools/index.ts';
 import { type I18nKey, getSubjectLabelI18n } from '../../lib/i18n.ts';
 import { useI18n } from '../../hooks/useI18n.ts';
-import { isDoomEasterEggDisabledClient, markDoomEasterEggSeenClient } from '../../lib/doomEasterEgg.ts';
+import { isDoomEasterEggDisabledClient } from '../../lib/doomEasterEgg.ts';
 import { AppSelect, AppSwitch } from '../ui.tsx';
 
 interface SettingsWorkspaceSectionProps {
@@ -71,7 +71,6 @@ export const SettingsWorkspaceSection: React.FC<SettingsWorkspaceSectionProps> =
   const isSi = lang === 'si';
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [experimentalHighlighted, setExperimentalHighlighted] = useState(false);
-  const [threeWayStage, setThreeWayStage] = useState<0 | 1 | 2 | 3>(0);
   const experimentalRef = useRef<HTMLDivElement | null>(null);
   const canShowThreeWayToggle =
     Boolean(onTriggerDoomEasterEgg) &&
@@ -687,11 +686,54 @@ export const SettingsWorkspaceSection: React.FC<SettingsWorkspaceSectionProps> =
                 : 'Unlocks the Virtual Science Lab and experimental tools inside the Tools workspace:'}
             </p>
           </div>
-          <AppSwitch
-            checked={Boolean(db.experimentalFeaturesEnabled)}
-            onCheckedChange={(checked) => onToggleExperimentalFeatures?.(checked)}
-            ariaLabel={isSi ? 'පර්යේෂණාත්මක විශේෂාංග' : 'Experimental Features'}
-          />
+          {canShowThreeWayToggle ? (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(db.experimentalFeaturesEnabled)}
+              aria-label={isSi ? 'පර්යේෂණාත්මක විශේෂාංග' : 'Experimental Features'}
+              onClick={(e) => {
+                const isPointer = e.detail > 0 || e.clientX !== 0 || e.clientY !== 0;
+                if (isPointer) {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const ratio = (e.clientX - rect.left) / Math.max(1, rect.width);
+                  if (ratio >= 0.34 && ratio <= 0.66) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onClose();
+                    onTriggerDoomEasterEgg?.();
+                    return;
+                  }
+                }
+                onToggleExperimentalFeatures?.(!db.experimentalFeaturesEnabled);
+              }}
+              className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+                db.experimentalFeaturesEnabled
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]'
+                  : 'border-slate-300 bg-slate-300/70 dark:border-white/20 dark:bg-white/15'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+                  db.experimentalFeaturesEnabled
+                    ? 'bg-white/60'
+                    : 'bg-slate-500/75 dark:bg-white/40'
+                }`}
+              />
+              <span
+                className={`pointer-events-none relative z-10 block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform ${
+                  db.experimentalFeaturesEnabled ? 'translate-x-[21px]' : 'translate-x-[3px]'
+                }`}
+              />
+            </button>
+          ) : (
+            <AppSwitch
+              checked={Boolean(db.experimentalFeaturesEnabled)}
+              onCheckedChange={(checked) => onToggleExperimentalFeatures?.(checked)}
+              ariaLabel={isSi ? 'පර්යේෂණාත්මක විශේෂාංග' : 'Experimental Features'}
+            />
+          )}
         </div>
         <div className="flex flex-wrap gap-1.5 pt-0.5">
           <span className="rounded-md border border-slate-300/50 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-white/10 dark:text-slate-300">
@@ -712,59 +754,6 @@ export const SettingsWorkspaceSection: React.FC<SettingsWorkspaceSectionProps> =
           })}
         </div>
       </div>
-
-      {/* Secret One-Time Three-Way Diagnostic Toggle (Disappears Forever After Unlock) */}
-      {canShowThreeWayToggle && (
-        <div className="glass-subtle flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300/60 px-4 py-2.5 dark:border-white/10">
-          <div className="min-w-0">
-            <div className="font-mono text-[11px] font-semibold tracking-wide text-slate-600 dark:text-slate-300">
-              {isSi ? 'ත්‍රි-මාර්ග ක්‍රමාංකන ස්විචය · E1M1' : 'Three-Way Calibration Switch · E1M1'}
-            </div>
-            <div className="muted-2xs">
-              {threeWayStage === 0
-                ? isSi
-                  ? 'අදියර 0/3 — අදියර III දක්වා මාරු කරන්න'
-                  : 'Stage 0/3 — cycle sequentially through Stage III'
-                : isSi
-                  ? `අදියර ${threeWayStage}/3 සක්‍රීයයි`
-                  : `Stage ${threeWayStage}/3 armed`}
-            </div>
-          </div>
-          <div
-            role="group"
-            aria-label={isSi ? 'ත්‍රි-මාර්ග ක්‍රමාංකන ස්විචය' : 'Three-way calibration switch'}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300/60 bg-slate-900/5 p-0.5 font-mono text-[11px] dark:border-white/15 dark:bg-white/5"
-          >
-            {([1, 2, 3] as const).map((pos) => {
-              const active = threeWayStage >= pos;
-              return (
-                <button
-                  key={pos}
-                  type="button"
-                  onClick={() => {
-                    const nextStage = pos === threeWayStage + 1 ? pos : pos === 1 ? 1 : 0;
-                    setThreeWayStage(nextStage as 0 | 1 | 2 | 3);
-                    if (nextStage === 3) {
-                      markDoomEasterEggSeenClient();
-                      onClose();
-                      onTriggerDoomEasterEgg?.();
-                    }
-                  }}
-                  className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
-                    active
-                      ? pos === 3
-                        ? 'bg-rose-600 text-white'
-                        : 'bg-[var(--accent-primary)] text-white'
-                      : 'text-slate-600 hover:bg-slate-900/10 dark:text-slate-300 dark:hover:bg-white/10'
-                  }`}
-                >
-                  {pos === 1 ? 'I' : pos === 2 ? 'II' : 'III'}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </>
   );
 };

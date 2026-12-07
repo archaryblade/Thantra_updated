@@ -14,71 +14,19 @@
         padding: 0;
         width: 100%;
         height: 100%;
-        background: #07080c;
+        background: #000;
         color: #e2e8f0;
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         overflow: hidden;
       }
-      .shell {
-        display: flex;
-        flex-direction: column;
-        width: 100%;
-        height: 100%;
-      }
-      .toolbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 8px 12px;
-        background: #0f1219;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.09);
-        font-size: 11px;
-      }
-      .status {
-        color: #94a3b8;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .actions {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-shrink: 0;
-      }
-      button {
-        appearance: none;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(255, 255, 255, 0.06);
-        color: #f8fafc;
-        border-radius: 6px;
-        padding: 5px 10px;
-        font: inherit;
-        font-size: 11px;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      button:hover {
-        background: rgba(255, 255, 255, 0.14);
-      }
-      button.exit {
-        border-color: rgba(244, 63, 94, 0.45);
-        background: rgba(244, 63, 94, 0.16);
-        color: #fecdd3;
-      }
-      button.exit:hover {
-        background: rgba(244, 63, 94, 0.28);
-      }
       .stage {
         position: relative;
-        flex: 1;
+        width: 100%;
+        height: 100%;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: radial-gradient(circle at center, #141722 0%, #050608 100%);
-        padding: 8px;
-        min-height: 0;
+        background: #000;
       }
       #doom-canvas {
         width: 100%;
@@ -87,10 +35,9 @@
         max-height: 100%;
         object-fit: contain;
         image-rendering: pixelated;
-        border-radius: 6px;
-        border: 1px solid rgba(255, 255, 255, 0.08);
         background: #000;
         outline: none;
+        cursor: crosshair;
       }
       #doom-overlay {
         position: absolute;
@@ -98,7 +45,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(5, 6, 8, 0.85);
+        background: #000;
         color: #cbd5e1;
         font-size: 12px;
         letter-spacing: 0.04em;
@@ -106,33 +53,12 @@
       #doom-overlay[hidden] {
         display: none;
       }
-      .hints {
-        padding: 6px 12px;
-        background: #0b0e14;
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
-        font-size: 10.5px;
-        color: #94a3b8;
-        text-align: center;
-      }
     </style>
   </head>
   <body>
-    <div class="shell">
-      <div class="toolbar">
-        <span id="doom-status" class="status">Initializing WebAssembly Doom...</span>
-        <div class="actions">
-          <button id="btn-pause" type="button">Pause</button>
-          <button id="btn-restart" type="button">Restart</button>
-          <button id="btn-exit" type="button" class="exit">Exit Chamber</button>
-        </div>
-      </div>
-      <div class="stage">
-        <canvas id="doom-canvas" width="640" height="400" tabindex="0"></canvas>
-        <div id="doom-overlay">Booting doom.wasm...</div>
-      </div>
-      <div class="hints">
-        Move: Arrow Keys / WASD · Fire: Ctrl · Open Door / Use: Space · Strafe: Alt · Sprint: Shift · Menu: Esc / Enter
-      </div>
+    <div class="stage">
+      <canvas id="doom-canvas" width="640" height="400" tabindex="0"></canvas>
+      <div id="doom-overlay">Booting doom.wasm...</div>
     </div>
     <script src="./doom-player.js"></script>
   </body>
