@@ -864,7 +864,7 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
           new Konva.Rect({ x: 135, y: 14, width: 270, height: 12, cornerRadius: 2, fill: '#475569', stroke: '#64748b', strokeWidth: 1 }),
           new Konva.Line({ points: [220, 26, 220, 180], stroke: '#94a3b8', strokeWidth: 2 }),
           new Konva.Rect({ x: 204, y: 180, width: 32, height: 24, cornerRadius: 3, fill: '#64748b' }),
-          new Konva.Text({ x: 204, y: 187, width: 32, align: 'center', fill: '#ffffff', fontSize: 10, fontFamily: 'monospace', text: 'Ref' }),
+          new Konva.Text({ x: 204, y: 187, width: 32, align: 'center', fill: '#ffffff', fontSize: 10, fontFamily: 'monospace', text: L.isSi ? 'මුල්' : 'Ref' }),
           new Konva.Rect({ x: 211, y: 106, width: 18, height: 42, fill: '#1e293b', stroke: '#38bdf8', strokeWidth: 1.2 })
         );
 
@@ -1111,10 +1111,18 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
 
   const hasContinuousMotion = mode !== 'youngs';
 
+  const modeLabelSi: Record<string, string> = {
+    parallelogram: 'බල සමාන්තරාස්‍ර නියමය',
+    moments: 'ඝූර්ණ මූලධර්මය',
+    pendulum: 'සරල අවලම්බය',
+    spring: 'හෙලික්සීය දුන්න',
+    youngs: 'යං මාපාංකය',
+  };
+
   const stageNode = (
       <div className="rounded-xl border border-slate-200/80 bg-slate-950 p-4 text-slate-100 dark:border-white/10">
         <LabCanvasHeader
-          title={`Konva + RK4 · ${mode.toUpperCase()}`}
+          title={isSi ? `සජීවී යාන්ත්‍ර විද්‍යා පීඨිකාව · ${modeLabelSi[mode] || mode}` : `Konva + RK4 · ${mode.toUpperCase()}`}
           hint={t('lab.dragHint')}
           readout={readoutText}
         />
@@ -1123,7 +1131,7 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
           logicalWidth={540}
           logicalHeight={240}
           onBuildStage={buildKonvaStage}
-          deps={[mode, youngLoadKg, youngGpaVal]}
+          deps={[mode, youngLoadKg, youngGpaVal, isSi]}
         />
       </div>
   );

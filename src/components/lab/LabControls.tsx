@@ -184,13 +184,13 @@ export const LabCanvasHeader: React.FC<LabCanvasHeaderProps> = ({
 }) => {
   const { t } = useI18n();
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-xs uppercase tracking-wider text-sky-400">
+    <div className="mb-3 flex min-h-[28px] items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+        <span className="truncate font-mono text-xs uppercase tracking-wider text-sky-400">
           {title}
         </span>
         {hint && (
-          <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
+          <span className="hidden shrink-0 truncate rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] text-sky-300 sm:inline-block max-w-[200px]">
             {hint}
           </span>
         )}
@@ -198,14 +198,14 @@ export const LabCanvasHeader: React.FC<LabCanvasHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleRun}
-            className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-200 hover:bg-slate-800 hover:text-white"
+            className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-200 hover:bg-slate-800 hover:text-white"
           >
             {running ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
             {running ? pauseLabel || t('common.pause') : playLabel || t('common.resume')}
           </button>
         )}
       </div>
-      <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">
+      <span className="shrink-0 whitespace-nowrap font-mono text-xs font-semibold text-emerald-400 tabular-nums">
         {readout}
       </span>
     </div>

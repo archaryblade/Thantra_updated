@@ -715,14 +715,14 @@ const ExtraToolsPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
                 type="text"
                 value={regexPattern}
                 onChange={(e) => setRegexPattern(e.target.value)}
-                placeholder="Pattern..."
+                placeholder={isSi ? 'රටාව (Pattern)...' : 'Pattern...'}
                 className={`${inputCls} sm:col-span-3`}
               />
               <input
                 type="text"
                 value={regexFlags}
                 onChange={(e) => setRegexFlags(e.target.value.replace(/[^gimsuvy]/g, ''))}
-                placeholder="Flags (gim)"
+                placeholder={isSi ? 'කොඩි (gim)' : 'Flags (gim)'}
                 className={inputCls}
               />
             </div>
@@ -820,13 +820,17 @@ const ExtraToolsPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
             {jwtParsed.ok ? (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div className="glass-subtle rounded-xl p-3">
-                  <div className="mb-1 font-mono text-[11px] font-semibold uppercase text-slate-500">Header</div>
+                  <div className="mb-1 font-mono text-[11px] font-semibold uppercase text-slate-500">
+                    {isSi ? 'ශීර්ෂය (Header)' : 'Header'}
+                  </div>
                   <pre className="font-mono text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
                     {JSON.stringify(jwtParsed.header, null, 2)}
                   </pre>
                 </div>
                 <div className="glass-subtle rounded-xl p-3">
-                  <div className="mb-1 font-mono text-[11px] font-semibold uppercase text-slate-500">Payload</div>
+                  <div className="mb-1 font-mono text-[11px] font-semibold uppercase text-slate-500">
+                    {isSi ? 'දත්ත (Payload)' : 'Payload'}
+                  </div>
                   <pre className="font-mono text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
                     {JSON.stringify(jwtParsed.payload, null, 2)}
                   </pre>

@@ -401,7 +401,7 @@ const DictionaryToolPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
                     <button
                       type="button"
                       onClick={() => toggleSaveWord(w)}
-                      title="Remove saved word"
+                      title={isSi ? 'සුරැකි වචනය ඉවත් කරන්න' : 'Remove saved word'}
                       className="rounded p-1 text-slate-400 hover:text-rose-500"
                     >
                       <X className="h-3 w-3" />

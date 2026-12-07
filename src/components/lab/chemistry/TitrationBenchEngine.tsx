@@ -46,6 +46,19 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
   const baseEndpointMl = Number(practical.simParams.endpointMl || 24);
   const v1Ml = Number(practical.simParams.v1Ml || 12.5);
   const analyteLabel = String(practical.simParams.analyteLabel || '25.0 cm³ Analyte');
+  const analyteLabelSi = useMemo(() => {
+    const map: Record<string, string> = {
+      '25.0 cm³ Analyte': '25.0 cm³ විශ්ලේෂ්‍යය',
+      '25.0 cm³ Fe²⁺ + dil. H₂SO₄': '25.0 cm³ Fe²⁺ + තනුක H₂SO₄',
+      '25.0 cm³ KIO₃ + KI + H₂SO₄': '25.0 cm³ KIO₃ + KI + H₂SO₄',
+      '25.0 cm³ C₂O₄²⁻ + H₂SO₄ (60°C)': '25.0 cm³ C₂O₄²⁻ + H₂SO₄ (60°C)',
+      '25.0 cm³ Na₂CO₃ / NaOH Mix': '25.0 cm³ Na₂CO₃ / NaOH මිශ්‍රණය',
+      '25.0 cm³ Sat. Ca(OH)₂(aq)': '25.0 cm³ සංතෘප්ත Ca(OH)₂(aq)',
+      '25.0 cm³ Diluted Vinegar': '25.0 cm³ තනුක විනාකිරි',
+      '100 cm³ Fixed O₂ Sample': '100 cm³ සවිකළ O₂ නියැදිය',
+    };
+    return map[analyteLabel] || analyteLabel.replace(/Analyte/g, 'විශ්ලේෂ්‍යය');
+  }, [analyteLabel]);
 
   const [addedMl, setAddedMl] = useState(0);
   const [smoothMl, setSmoothMl] = useState(0);
@@ -256,25 +269,47 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
     const v = observedVol;
     onSetInteraction?.('interacted', true);
     if (mode === 'ksp_caoh2') {
-      onCaptureRow({ trial: `${kspCond} #${trialNo}`, vFinal: v, ksp: derivedMetric });
+      const condLabel =
+        kspCond === 'CommonIon'
+          ? isSi
+            ? 'පොදු අයන'
+            : 'CommonIon'
+          : kspCond === '60C'
+            ? '60°C'
+            : '25°C';
+      onCaptureRow({ trial: `${condLabel} #${trialNo}`, vFinal: v, ksp: derivedMetric });
     } else if (mode === 'vinegar_acid') {
-      onCaptureRow({ trial: `Trial ${trialNo}`, vFinal: v, pct: derivedMetric });
+      onCaptureRow({ trial: isSi ? `වාරය ${trialNo}` : `Trial ${trialNo}`, vFinal: v, pct: derivedMetric });
     } else if (mode === 'winkler_do') {
-      onCaptureRow({ trial: `Sample ${trialNo}`, vFinal: v, doPpm: derivedMetric });
+      onCaptureRow({ trial: isSi ? `නියැදිය ${trialNo}` : `Sample ${trialNo}`, vFinal: v, doPpm: derivedMetric });
     } else if (mode === 'kd_partition') {
       onCaptureRow({
-        trial: partitionLayer === 'organic' ? 'Butan-1-ol layer' : 'Aqueous layer',
+        trial:
+          partitionLayer === 'organic'
+            ? isSi
+              ? 'බියුටන්-1-ඕල් ස්තරය'
+              : 'Butan-1-ol layer'
+            : isSi
+              ? 'ජලීය ස්තරය'
+              : 'Aqueous layer',
         vFinal: v,
         conc: derivedMetric,
       });
     } else if (mode === 'double_indicator') {
       onCaptureRow({
-        trial: addedMl <= effectiveV1 + 0.5 ? `V1 Phenolphthalein` : `V2 Methyl Orange`,
+        trial:
+          addedMl <= effectiveV1 + 0.5
+            ? isSi
+              ? 'V₁ ෆීනෝල්ෆ්තැලීන්'
+              : 'V1 Phenolphthalein'
+            : isSi
+              ? 'V₂ මෙතිල් ඔරේන්ජ්'
+              : 'V2 Methyl Orange',
         vFinal: v,
         conc: derivedMetric,
       });
     } else {
-      onCaptureRow({ trial: `Trial ${trialNo}`, vFinal: v, conc: derivedMetric });
+      onCaptureRow({ trial: isSi ? `වාරය ${trialNo}` : `Trial ${trialNo}`, vFinal: v, conc: derivedMetric });
     }
     setTrialNo((n) => n + 1);
   };
@@ -391,7 +426,7 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
                 ? 'වෙන්කිරීමේ පුනීලය හා බියුරෙට්ටු පීඨිකාව'
                 : 'Separating Funnel & Volumetric Burette'
               : isSi
-                ? `පරිමාමිතික බියුරෙට්ටු පීඨිකාව · ${analyteLabel}`
+                ? `පරිමාමිතික බියුරෙට්ටු පීඨිකාව · ${analyteLabelSi}`
                 : `Volumetric Burette Bench · ${analyteLabel}`
           }
           hint={isSi ? 'බියුරෙට්ටු මට්ටම ඇදගන්න / කරාමය ක්ලික් කරන්න' : 'Drag burette meniscus or click stopcock'}
@@ -558,6 +593,11 @@ export const TitrationBenchEngine: React.FC<SimEngineProps> = ({
         value={addedMl}
         unit="cm³"
         leastCount={0.05}
+        stepUnit={0.05}
+        onNudgeStep={(delta) => {
+          setAddedMl((v) => clamp(Number((v + delta).toFixed(2)), 0, 40));
+          onSetInteraction?.('interacted', true);
+        }}
         parallaxLevel={parallaxLevel}
         onParallaxChange={setParallaxLevel}
         enableReadingCheck

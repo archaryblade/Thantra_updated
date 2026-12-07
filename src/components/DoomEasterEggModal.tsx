@@ -7,6 +7,7 @@ import {
   purgeBrowserDoomCache,
 } from '../lib/doomEasterEgg.ts';
 import { completeDoomEasterEgg, type StorageBackendMode } from '../lib/storageApi.ts';
+import { useI18n } from '../hooks/useI18n.ts';
 
 interface DoomEasterEggModalProps {
   open: boolean;
@@ -36,7 +37,9 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
-  const resolvedName = displayName?.trim() || 'Scholar';
+  const { lang } = useI18n();
+  const isSi = lang === 'si';
+  const resolvedName = displayName?.trim() || (isSi ? 'ශිෂ්‍යයා' : 'Scholar');
 
   const sendToFrame = useCallback((payload: Record<string, unknown>) => {
     try {
@@ -104,7 +107,7 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
     setMuted(false);
 
     if (isDoomEasterEggDisabledClient()) {
-      setErrorMsg('This one-time secret has already been claimed.');
+      setErrorMsg(isSi ? 'මෙම එක්-වරක් පමණක් ලැබෙන රහස් අවස්ථාව දැනටමත් භාවිතා කර ඇත.' : 'This one-time secret has already been claimed.');
       setFrameMounted(false);
     } else {
       setErrorMsg(null);
@@ -117,7 +120,7 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
         closeTimerRef.current = null;
       }
     };
-  }, [open]);
+  }, [open, isSi]);
 
   useEffect(() => {
     if (!open) return;
@@ -134,7 +137,7 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
       } else if (msg.type === 'thantra-doom-teardown-complete') {
         teardownResolverRef.current?.();
       } else if (msg.type === 'thantra-doom-error') {
-        setErrorMsg(msg.message || 'Could not start offline Freedoom runtime.');
+        setErrorMsg(msg.message || (isSi ? 'නොබැඳි Freedoom වැඩසටහන ඇරඹිය නොහැකි විය.' : 'Could not start offline Freedoom runtime.'));
       }
     };
 
@@ -189,10 +192,14 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
             </span>
             <div className="min-w-0">
               <div className="text-sm font-bold text-slate-900 dark:text-white">
-                You found the secret middle notch of the Experimental toggle!
+                {isSi
+                  ? 'පර්යේෂණාත්මක ස්විචයේ රහස් මැද පියවර ඔබ සොයා ගත්තා!'
+                  : 'You found the secret middle notch of the Experimental toggle!'}
               </div>
               <p className="truncate text-[11px] text-slate-600 dark:text-amber-200/80">
-                One-time offline Freedoom Phase 1 (BSD) · Click stage for mouse look · WASD / Arrows · Ctrl or Click fire · Space open · Esc exit
+                {isSi
+                  ? 'එක්-වරක් නොබැඳි Freedoom Phase 1 (BSD) · WASD / ඊතල · Ctrl හෝ ක්ලික් වෙඩි · Space විවෘත · Esc පිටවීම'
+                  : 'One-time offline Freedoom Phase 1 (BSD) · Click stage for mouse look · WASD / Arrows · Ctrl or Click fire · Space open · Esc exit'}
               </p>
             </div>
           </div>
@@ -202,11 +209,11 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
               <button
                 type="button"
                 onClick={handleToggleMute}
-                aria-label={muted ? 'Unmute Doom audio' : 'Mute Doom audio'}
+                aria-label={muted ? (isSi ? 'හඬ සක්‍රීය කරන්න' : 'Unmute Doom audio') : isSi ? 'නිහඬ කරන්න' : 'Mute Doom audio'}
                 className="glass-subtle inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:brightness-110 dark:text-slate-200"
               >
                 {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-                <span>{muted ? 'Muted' : 'Audio'}</span>
+                <span>{muted ? (isSi ? 'නිහඬයි' : 'Muted') : isSi ? 'ශබ්දය' : 'Audio'}</span>
               </button>
               <button
                 type="button"
@@ -215,7 +222,7 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-rose-500"
               >
                 <X className="h-3.5 w-3.5" />
-                <span>Close</span>
+                <span>{isSi ? 'වසන්න' : 'Close'}</span>
               </button>
             </div>
           )}
@@ -228,27 +235,27 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
               <iframe
                 ref={iframeRef}
                 src="/api/easter-egg/frame"
-                title="Freedoom Phase 1 — Offline WASM"
+                title={isSi ? 'Freedoom Phase 1 — නොබැඳි WASM' : 'Freedoom Phase 1 — Offline WASM'}
                 className="h-full w-full border-0 bg-black"
                 allow="pointer-lock"
               />
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-slate-200">
                 <p className="text-sm font-semibold text-rose-300">
-                  {errorMsg || 'Freedoom session unavailable.'}
+                  {errorMsg || (isSi ? 'Freedoom සැසිය ලබාගත නොහැක.' : 'Freedoom session unavailable.')}
                 </p>
                 <button
                   type="button"
                   onClick={() => void initiateExit()}
                   className="rounded-lg bg-white/15 px-4 py-2 text-xs font-semibold text-white hover:bg-white/25"
                 >
-                  Close
+                  {isSi ? 'වසන්න' : 'Close'}
                 </button>
               </div>
             )}
             {!ready && !errorMsg && frameMounted && (
               <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-slate-950/75 px-3 py-1.5 font-mono text-[11px] text-amber-200 ring-1 ring-white/10">
-                Preparing offline Freedoom Phase 1 WASM runtime...
+                {isSi ? 'නොබැඳි Freedoom Phase 1 WASM සූදානම් වෙමින්...' : 'Preparing offline Freedoom Phase 1 WASM runtime...'}
               </div>
             )}
           </div>
@@ -261,10 +268,12 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
               <Sparkles className="h-6 w-6" />
             </div>
             <h3 className="font-display text-2xl font-bold tracking-tight text-white">
-              Goodbye, {resolvedName}
+              {isSi ? `ආයුබෝවන්, ${resolvedName}` : `Goodbye, ${resolvedName}`}
             </h3>
             <p className="max-w-md text-sm leading-relaxed text-slate-300">
-              Back to deep work — every focused hour compounds into mastery. Your Thantra Nous study workspace is ready.
+              {isSi
+                ? 'නැවත ගැඹුරු අධ්‍යයනයට — සෑම අවධාන පැයක්ම ඔබේ ජයග්‍රහණය ගොඩනඟයි. ඔබේ Thantra Nous වැඩබිම සූදානම්.'
+                : 'Back to deep work — every focused hour compounds into mastery. Your Thantra Nous study workspace is ready.'}
             </p>
             <button
               type="button"
@@ -277,7 +286,7 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
               }}
               className="mt-1 rounded-lg bg-white/10 px-4 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/20"
             >
-              Return to Settings
+              {isSi ? 'සැකසුම් වෙත ආපසු' : 'Return to Settings'}
             </button>
           </div>
         )}

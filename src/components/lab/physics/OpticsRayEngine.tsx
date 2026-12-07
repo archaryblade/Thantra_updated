@@ -159,7 +159,7 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
       onCaptureRow({ i: incDeg, d: optics.dDeg ?? 39 });
     } else if (mode === 'critical_angle') {
       onCaptureRow({
-        trial: 'Face AB',
+        trial: isSi ? 'AB මුහුණත' : 'Face AB',
         twoC: optics.twoC ?? 82.3,
         c: optics.cDeg ?? 41.15,
         n: nGlass,
@@ -168,12 +168,13 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
       const t1Val = optics.t1 ?? 120.2;
       const t2Val = optics.t2 ?? Number((t1Val + 2 * apexDeg).toFixed(1));
       onCaptureRow({
-        position: prismPos === 'T1' ? 'Reflected T1' : 'Reflected T2',
+        position: prismPos === 'T1' ? (isSi ? 'පරාවර්තනය T₁' : 'Reflected T1') : (isSi ? 'පරාවර්තනය T₂' : 'Reflected T2'),
         deg: prismPos === 'T1' ? t1Val : t2Val,
         angleA: Number(((t2Val - t1Val) / 2).toFixed(1)),
       });
     } else if (mode === 'spectrometer_D') {
-      onCaptureRow({ color: specColor, D: optics.minD ?? 38.9, n: optics.nEff ?? nGlass });
+      const colorLbl = isSi ? (specColor === 'Violet' ? 'දම්' : specColor === 'Red' ? 'රතු' : 'සෝඩියම් D') : specColor;
+      onCaptureRow({ color: colorLbl, D: optics.minD ?? 38.9, n: optics.nEff ?? nGlass });
     } else {
       const recordedV = Number(searchPinCm.toFixed(1));
       onCaptureRow({
@@ -273,12 +274,12 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
 
   const readoutText =
     mode === 'prism_dev' || mode === 'spectrometer_D'
-      ? `i = ${incDeg}° · d = ${optics.tir ? 'TIR' : `${optics.dDeg}°`} · D_min = ${optics.minD}°`
+      ? `i = ${incDeg}° · d = ${optics.tir ? (isSi ? 'පූ.අ.ප.' : 'TIR') : `${optics.dDeg}°`} · D_min = ${optics.minD}°`
       : mode === 'critical_angle'
         ? `θ = ${incDeg}° · C = ${optics.cDeg}° (2C = ${optics.twoC}°)`
         : mode === 'spectrometer_A'
           ? `T₁ = ${optics.t1}° · T₂ = ${optics.t2}° · 2A = ${optics.twoA}° · A = ${apexDeg.toFixed(1)}°`
-          : `u = ${objUcm} cm · pin v = ${searchPinCm.toFixed(1)} cm · Δ = ${optics.parallaxErr} cm`;
+          : `u = ${objUcm} cm · ${isSi ? 'අල්පෙනෙති v' : 'pin v'} = ${searchPinCm.toFixed(1)} cm · Δ = ${optics.parallaxErr} cm`;
 
   const can3d = mode === 'prism_dev' || mode === 'spectrometer_D' || mode === 'spectrometer_A';
   const stageNode = (
@@ -375,9 +376,9 @@ export const OpticsRayEngine: React.FC<SimEngineProps> = ({
                       <line x1="308" y1="102" x2="445" y2={clamp(emY2 - 14, 58, 172)} stroke="#f87171" strokeWidth="1.8" strokeOpacity={specColor === 'Red' ? 1 : 0.45} />
                       <line x1="308" y1="102" x2="445" y2={emY2} stroke="#facc15" strokeWidth="2.0" strokeOpacity={specColor === 'Sodium D' ? 1 : 0.45} />
                       <line x1="308" y1="102" x2="445" y2={clamp(emY2 + 16, 60, 178)} stroke="#c084fc" strokeWidth="1.8" strokeOpacity={specColor === 'Violet' ? 1 : 0.45} />
-                      <text x="454" y={clamp(emY2 - 12, 62, 172)} fill="#fca5a5" fontSize="9" fontFamily="monospace">Red</text>
+                      <text x="454" y={clamp(emY2 - 12, 62, 172)} fill="#fca5a5" fontSize="9" fontFamily="monospace">{isSi ? 'රතු' : 'Red'}</text>
                       <text x="454" y={emY2 + 3} fill="#fde047" fontSize="9" fontFamily="monospace">Na-D</text>
-                      <text x="454" y={clamp(emY2 + 18, 66, 180)} fill="#d8b4fe" fontSize="9" fontFamily="monospace">Violet</text>
+                      <text x="454" y={clamp(emY2 + 18, 66, 180)} fill="#d8b4fe" fontSize="9" fontFamily="monospace">{isSi ? 'දම්' : 'Violet'}</text>
                     </>
                   ) : (
                     <line

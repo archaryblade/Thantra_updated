@@ -1,4 +1,5 @@
 import type { LabPractical } from './labTypes.ts';
+import { translateApparatusItemSi } from './labCatalogSi.ts';
 
 export type ApparatusIconKind =
   | 'glassware'
@@ -275,7 +276,7 @@ export function getApparatusSpecs(practical: LabPractical): ApparatusSpec[] {
     return {
       id: `${practical.id}-app-${idx}`,
       name: item,
-      nameSi: item,
+      nameSi: translateApparatusItemSi(item),
       iconKind: inferIconKind(item, practical.simEngine),
       spec: details.spec,
       specSi: details.specSi,

@@ -16,8 +16,11 @@ import {
 
 interface OrgCase {
   substrate: string;
+  substrateSi: string;
   reagent: string;
+  reagentSi: string;
   result: string;
+  resultSi: string;
   hex: string;
   smiles?: string;
   ppt?: string;
@@ -26,41 +29,41 @@ interface OrgCase {
 
 const ORG_CASES: Record<string, OrgCase[]> = {
   alkene_alkyne: [
-    { substrate: 'Ethene (C₂H₄)', reagent: 'Br₂ water', result: 'Red-brown decolourizes rapidly (electrophilic addition)', hex: '#e2e8f0', smiles: 'C=C' },
-    { substrate: 'Ethyne (C₂H₂)', reagent: 'Ammoniacal AgNO₃', result: 'Grey-white Ag₂C₂ acetylide precipitate formed', hex: '#cbd5e1', ppt: '#f8fafc', smiles: 'C#C' },
-    { substrate: 'Cyclohexane', reagent: 'Br₂ water (dark)', result: 'No decolourization — orange-brown top layer remains', hex: '#ea580c', smiles: 'C1CCCCC1' },
+    { substrate: 'Ethene (C₂H₄)', substrateSi: 'එතීන් (C₂H₄)', reagent: 'Br₂ water', reagentSi: 'Br₂ ජලය', result: 'Red-brown decolourizes rapidly (electrophilic addition)', resultSi: 'රතු-දුඹුරු වර්ණය වහාම විවර්ණ වේ (ඉලෙක්ට්‍රොෆිලික ආකලනය)', hex: '#e2e8f0', smiles: 'C=C' },
+    { substrate: 'Ethyne (C₂H₂)', substrateSi: 'එතයින් (C₂H₂)', reagent: 'Ammoniacal AgNO₃', reagentSi: 'ඇමෝනීය AgNO₃', result: 'Grey-white Ag₂C₂ acetylide precipitate formed', resultSi: 'අළු-සුදු Ag₂C₂ ඇසිටිලයිඩ අවක්ෂේපය සෑදේ', hex: '#cbd5e1', ppt: '#f8fafc', smiles: 'C#C' },
+    { substrate: 'Cyclohexane', substrateSi: 'සයික්ලොහෙක්සේන්', reagent: 'Br₂ water (dark)', reagentSi: 'Br₂ ජලය (අඳුරේ)', result: 'No decolourization — orange-brown top layer remains', resultSi: 'විවර්ණ නොවේ — තැඹිලි-දුඹුරු ඉහළ ස්තරය එලෙසම පවතී', hex: '#ea580c', smiles: 'C1CCCCC1' },
   ],
   alcohols: [
-    { substrate: 'Ethanol (1°)', reagent: 'Acidified K₂Cr₂O₇ + warm', result: 'Orange turns emerald green Cr³⁺ (oxidized)', hex: '#15803d', smiles: 'CCO' },
-    { substrate: 'Ethanol', reagent: 'Clean Na piece', result: 'Brisk H₂ effervescence leaving ethoxide solution', hex: '#e2e8f0', effervescence: true, smiles: 'CCO' },
-    { substrate: 'Propan-2-ol (2°)', reagent: 'I₂ + NaOH (Iodoform)', result: 'Pale yellow CHI₃ antiseptic crystals precipitate', hex: '#fef08a', ppt: '#facc15', smiles: 'CC(O)C' },
+    { substrate: 'Ethanol (1°)', substrateSi: 'එතනෝල් (1°)', reagent: 'Acidified K₂Cr₂O₇ + warm', reagentSi: 'ආම්ලික K₂Cr₂O₇ + රත් කිරීම', result: 'Orange turns emerald green Cr³⁺ (oxidized)', resultSi: 'තැඹිලි පැහැය මරකත කොළ Cr³⁺ බවට හැරේ (ඔක්සිකරණය)', hex: '#15803d', smiles: 'CCO' },
+    { substrate: 'Ethanol', substrateSi: 'එතනෝල්', reagent: 'Clean Na piece', reagentSi: 'පිරිසිදු Na කැබැල්ල', result: 'Brisk H₂ effervescence leaving ethoxide solution', resultSi: 'වේගවත් H₂ බුබුළු පිටවී එතොක්සයිඩ් ද්‍රාවණය සෑදේ', hex: '#e2e8f0', effervescence: true, smiles: 'CCO' },
+    { substrate: 'Propan-2-ol (2°)', substrateSi: 'ප්‍රොපේන්-2-ඕල් (2°)', reagent: 'I₂ + NaOH (Iodoform)', reagentSi: 'I₂ + NaOH (අයඩොෆෝම්)', result: 'Pale yellow CHI₃ antiseptic crystals precipitate', resultSi: 'ලා කහ CHI₃ ස්ඵටික අවක්ෂේපය සෑදේ', hex: '#fef08a', ppt: '#facc15', smiles: 'CC(O)C' },
   ],
   phenol: [
-    { substrate: 'Phenol', reagent: 'Neutral FeCl₃(aq)', result: 'Intense deep violet-purple phenoxide complex', hex: '#6d28d9', smiles: 'Oc1ccccc1' },
-    { substrate: 'Phenol', reagent: 'Br₂ water', result: 'Decolourizes + dense white 2,4,6-tribromophenol ppt', hex: '#f8fafc', ppt: '#ffffff', smiles: 'Oc1ccccc1' },
-    { substrate: 'Phenol', reagent: 'Na₂CO₃(aq)', result: 'No CO₂ effervescence (weaker acid than H₂CO₃)', hex: '#e2e8f0', smiles: 'Oc1ccccc1' },
+    { substrate: 'Phenol', substrateSi: 'ෆීනෝල්', reagent: 'Neutral FeCl₃(aq)', reagentSi: 'උදාසීන FeCl₃(aq)', result: 'Intense deep violet-purple phenoxide complex', resultSi: 'තද දම් ෆීනොක්සයිඩ් සංකීර්ණ වර්ණය', hex: '#6d28d9', smiles: 'Oc1ccccc1' },
+    { substrate: 'Phenol', substrateSi: 'ෆීනෝල්', reagent: 'Br₂ water', reagentSi: 'Br₂ ජලය', result: 'Decolourizes + dense white 2,4,6-tribromophenol ppt', resultSi: 'විවර්ණ වී ඝන සුදු 2,4,6-ට්‍රයිබ්‍රෝමොෆීනෝල් අවක්ෂේපය සාදයි', hex: '#f8fafc', ppt: '#ffffff', smiles: 'Oc1ccccc1' },
+    { substrate: 'Phenol', substrateSi: 'ෆීනෝල්', reagent: 'Na₂CO₃(aq)', reagentSi: 'Na₂CO₃(aq)', result: 'No CO₂ effervescence (weaker acid than H₂CO₃)', resultSi: 'CO₂ බුබුළු නැත (H₂CO₃ ට වඩා දුබල අම්ලයකි)', hex: '#e2e8f0', smiles: 'Oc1ccccc1' },
   ],
   carbonyls: [
-    { substrate: 'Ethanal (Aldehyde)', reagent: '2,4-DNP', result: 'Bright orange-yellow hydrazone crystalline ppt', hex: '#f97316', ppt: '#fb923c', smiles: 'CC=O' },
-    { substrate: 'Ethanal (Aldehyde)', reagent: 'Tollens’ [Ag(NH₃)₂]⁺', result: 'Reflective metallic silver mirror coats tube wall', hex: '#cbd5e1', smiles: 'CC=O' },
-    { substrate: 'Propanone (Ketone)', reagent: 'Fehling’s A+B', result: 'Remains deep blue (no Cu₂O brick-red ppt)', hex: '#1d4ed8', smiles: 'CC(=O)C' },
+    { substrate: 'Ethanal (Aldehyde)', substrateSi: 'එතනාල් (ඇල්ඩිහයිඩය)', reagent: '2,4-DNP', reagentSi: '2,4-DNP', result: 'Bright orange-yellow hydrazone crystalline ppt', resultSi: 'දීප්තිමත් තැඹිලි-කහ හයිඩ්‍රසෝන් ස්ඵටික අවක්ෂේපය', hex: '#f97316', ppt: '#fb923c', smiles: 'CC=O' },
+    { substrate: 'Ethanal (Aldehyde)', substrateSi: 'එතනාල් (ඇල්ඩිහයිඩය)', reagent: 'Tollens’ [Ag(NH₃)₂]⁺', reagentSi: 'ටොලන්ස් [Ag(NH₃)₂]⁺', result: 'Reflective metallic silver mirror coats tube wall', resultSi: 'නළ බිත්තියේ දිලිසෙන රිදී කැඩපත සෑදේ', hex: '#cbd5e1', smiles: 'CC=O' },
+    { substrate: 'Propanone (Ketone)', substrateSi: 'ප්‍රොපනෝන් (කීටෝනය)', reagent: 'Fehling’s A+B', reagentSi: 'ෆේලිං A+B', result: 'Remains deep blue (no Cu₂O brick-red ppt)', resultSi: 'තද නිල් පැහැයෙන්ම පවතී (Cu₂O ගඩොල්-රතු අවක්ෂේප නැත)', hex: '#1d4ed8', smiles: 'CC(=O)C' },
   ],
   carboxylic_acids: [
-    { substrate: 'Ethanoic Acid', reagent: 'Na₂CO₃ / NaHCO₃', result: 'Brisk CO₂ effervescence turning limewater milky', hex: '#e2e8f0', effervescence: true, smiles: 'CC(=O)O' },
-    { substrate: 'Ethanoic Acid', reagent: 'Ethanol + conc. H₂SO₄', result: 'Sweet fruity ethyl ethanoate ester odour', hex: '#fef3c7', smiles: 'CC(=O)OCC' },
+    { substrate: 'Ethanoic Acid', substrateSi: 'එතනොයික් අම්ලය', reagent: 'Na₂CO₃ / NaHCO₃', reagentSi: 'Na₂CO₃ / NaHCO₃', result: 'Brisk CO₂ effervescence turning limewater milky', resultSi: 'හුණු දියර කිරි කරන වේගවත් CO₂ බුබුළු පිටවීම', hex: '#e2e8f0', effervescence: true, smiles: 'CC(=O)O' },
+    { substrate: 'Ethanoic Acid', substrateSi: 'එතනොයික් අම්ලය', reagent: 'Ethanol + conc. H₂SO₄', reagentSi: 'එතනෝල් + සාන්ද්‍ර H₂SO₄', result: 'Sweet fruity ethyl ethanoate ester odour', resultSi: 'මිහිරි පළතුරු සුවඳැති එතිල් එතනොඒට් එස්ටරය', hex: '#fef3c7', smiles: 'CC(=O)OCC' },
   ],
   soap_prep: [
-    { substrate: '1. Oil + EtOH + 6M NaOH', reagent: 'Saponification', result: 'Homogeneous viscous pale saponified paste', hex: '#fef3c7', smiles: 'CCCCCCCCCC(=O)OCC(O)CO' },
-    { substrate: '2. Sat. NaCl (Salting-out)', reagent: 'Common-ion effect', result: 'White soap curds float cleanly above brine', hex: '#f8fafc', ppt: '#ffffff', smiles: 'CCCCCCCCCCCC(=O)[O-]' },
-    { substrate: '3. Hard Water Ca²⁺ test', reagent: 'Lather test', result: 'Curdy scum forms instead of creamy lather', hex: '#cbd5e1', ppt: '#e2e8f0', smiles: 'CCCCCCCCCC(=O)[O-]' },
+    { substrate: '1. Oil + EtOH + 6M NaOH', substrateSi: '1. තෙල් + EtOH + 6M NaOH', reagent: 'Saponification', reagentSi: 'සැපොනිකරණය', result: 'Homogeneous viscous pale saponified paste', resultSi: 'සමජාතීය උකු ලා සැපොනීකෘත තලපය', hex: '#fef3c7', smiles: 'CCCCCCCCCC(=O)OCC(O)CO' },
+    { substrate: '2. Sat. NaCl (Salting-out)', substrateSi: '2. සංතෘප්ත NaCl (ලවණකරණය)', reagent: 'Common-ion effect', reagentSi: 'පොදු අයන ආචරණය', result: 'White soap curds float cleanly above brine', resultSi: 'සුදු සබන් කැටිති ලුණු දියර මත පාවේ', hex: '#f8fafc', ppt: '#ffffff', smiles: 'CCCCCCCCCCCC(=O)[O-]' },
+    { substrate: '3. Hard Water Ca²⁺ test', substrateSi: '3. කඨින ජල Ca²⁺ පරීක්ෂාව', reagent: 'Lather test', reagentSi: 'පෙණ පරීක්ෂාව', result: 'Curdy scum forms instead of creamy lather', resultSi: 'පෙණ වෙනුවට සුදු මණ්ඩි සෑදේ', hex: '#cbd5e1', ppt: '#e2e8f0', smiles: 'CCCCCCCCCC(=O)[O-]' },
   ],
   steam_distillation: [
-    { substrate: 'Water + Clove / Cinnamon', reagent: 'Steam co-distillation (98.5 °C)', result: 'Milky scented essential oil emulsion distils below 100 °C', hex: '#fef3c7', smiles: 'COc1cc(CC=C)ccc1O' },
-    { substrate: 'NaCl + Separating Funnel', reagent: 'Salting-out + Drying', result: 'Clear aromatic eugenol / cinnamaldehyde oil layer', hex: '#f59e0b', smiles: 'O=C/C=C/c1ccccc1' },
+    { substrate: 'Water + Clove / Cinnamon', substrateSi: 'ජලය + කරාබුනැටි / කුරුඳු', reagent: 'Steam co-distillation (98.5 °C)', reagentSi: 'හුමාල සහ-ආසවනය (98.5 °C)', result: 'Milky scented essential oil emulsion distils below 100 °C', resultSi: '100 °C ට අඩුවෙන් සුවඳවත් කිරි පැහැ තෙල් ඉමල්ෂනය ආසවනය වේ', hex: '#fef3c7', smiles: 'COc1cc(CC=C)ccc1O' },
+    { substrate: 'NaCl + Separating Funnel', substrateSi: 'NaCl + වෙන්කිරීමේ පුනීලය', reagent: 'Salting-out + Drying', reagentSi: 'ලවණකරණය + වියළීම', result: 'Clear aromatic eugenol / cinnamaldehyde oil layer', resultSi: 'පැහැදිලි ඇරෝමැටික ඉයුජිනෝල් / සිනමැල්ඩිහයිඩ් තෙල් ස්තරය', hex: '#f59e0b', smiles: 'O=C/C=C/c1ccccc1' },
   ],
   biodiesel: [
-    { substrate: 'Oil + CH₃O⁻Na⁺ (55 °C)', reagent: 'Transesterification', result: 'Triglyceride breaks into FAME esters + glycerol', hex: '#d97706', smiles: 'COC(=O)CCCCCCCCCCC' },
-    { substrate: 'Settling Funnel', reagent: 'Phase Separation', result: 'Upper golden biodiesel floats over dense bottom glycerol', hex: '#facc15', ppt: '#78350f', smiles: 'OCC(O)CO' },
+    { substrate: 'Oil + CH₃O⁻Na⁺ (55 °C)', substrateSi: 'තෙල් + CH₃O⁻Na⁺ (55 °C)', reagent: 'Transesterification', reagentSi: 'ට්‍රාන්ස්-එස්ටරීකරණය', result: 'Triglyceride breaks into FAME esters + glycerol', resultSi: 'ට්‍රයිග්ලිසරයිඩ FAME එස්ටර + ග්ලිසරෝල් බවට බිඳේ', hex: '#d97706', smiles: 'COC(=O)CCCCCCCCCCC' },
+    { substrate: 'Settling Funnel', substrateSi: 'තැන්පත් කිරීමේ පුනීලය', reagent: 'Phase Separation', reagentSi: 'කලාප වෙන්වීම', result: 'Upper golden biodiesel floats over dense bottom glycerol', resultSi: 'රන්වන් ජෛව ඩීසල් ස්තරය ඝන පහළ ග්ලිසරෝල් මත පාවේ', hex: '#facc15', ppt: '#78350f', smiles: 'OCC(O)CO' },
   ],
 };
 
@@ -124,7 +127,9 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
     const s = saltIons[saltIdx] || 'Cu';
     if (m === s) return isSi ? 'ශුද්ධ ප්‍රතික්‍රියාවක් නැත (එකම ලෝහය)' : 'No net reaction (same metal/ion)';
     return e0[m] < e0[s]
-      ? `${m} displaces ${s}ⁿ⁺ (ΔE° = +${(e0[s] - e0[m]).toFixed(2)} V)`
+      ? isSi
+        ? `${m} මගින් ${s}ⁿ⁺ විස්ථාපනය කරයි (ΔE° = +${(e0[s] - e0[m]).toFixed(2)} V)`
+        : `${m} displaces ${s}ⁿ⁺ (ΔE° = +${(e0[s] - e0[m]).toFixed(2)} V)`
       : isSi
         ? `ප්‍රතික්‍රියාවක් නැත (${m} සක්‍රීයතාවය ${s} ට වඩා අඩුය)`
         : `No reaction (${m} less reactive than ${s})`;
@@ -135,27 +140,48 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
     if (mode === 'aniline_azo') {
       onCaptureRow({
         temp: `${bathTempC} °C`,
-        reagent: bathTempC <= 5 ? 'Alkaline 2-naphthol' : 'Warm aqueous decomposition',
-        result: bathTempC <= 5 ? 'Bright scarlet-red azo dye precipitate' : 'Vigorous N₂ gas bubbles & dark tar (diazonium decomposed!)',
+        reagent:
+          bathTempC <= 5
+            ? isSi
+              ? 'භාෂ්මික 2-නැප්තෝල්'
+              : 'Alkaline 2-naphthol'
+            : isSi
+              ? 'උණු ජලීය වියෝජනය'
+              : 'Warm aqueous decomposition',
+        result:
+          bathTempC <= 5
+            ? isSi
+              ? 'දීප්තිමත් රතු ඇසෝ සායම් අවක්ෂේපය'
+              : 'Bright scarlet-red azo dye precipitate'
+            : isSi
+              ? 'වේගවත් N₂ වායු බුබුළු හා තද තාර (ඩයසෝනියම් වියෝජනය විය!)'
+              : 'Vigorous N₂ gas bubbles & dark tar (diazonium decomposed!)',
       });
     } else if (mode === 'electrochem_series') {
       const m = stripMetals[metalIdx] || 'Zn';
       const s = saltIons[saltIdx] || 'Cu';
-      onCaptureRow({ metal: m, salt: `${s}ⁿ⁺ salt`, result: dispResult });
+      onCaptureRow({ metal: m, salt: isSi ? `${s}ⁿ⁺ ලවණය` : `${s}ⁿ⁺ salt`, result: dispResult });
     } else if (mode === 'ag_agcl_electrode') {
-      onCaptureRow({ stage: 'Anodized Ag/AgCl in sat. KCl (vs SHE)', emf: cellActive ? 0.197 : 0 });
+      onCaptureRow({
+        stage: isSi ? 'සංතෘප්ත KCl තුළ Ag/AgCl (SHE සාපේක්ෂව)' : 'Anodized Ag/AgCl in sat. KCl (vs SHE)',
+        emf: cellActive ? 0.197 : 0,
+      });
     } else if (mode === 'steam_distillation') {
       const list = ORG_CASES.steam_distillation;
       const item = list[caseIdx % list.length];
-      onCaptureRow({ stage: item.substrate, tempC: 98.5, result: item.result });
+      onCaptureRow({ stage: isSi ? item.substrateSi : item.substrate, tempC: 98.5, result: isSi ? item.resultSi : item.result });
     } else if (mode === 'soap_prep' || mode === 'biodiesel') {
       const list = ORG_CASES[mode];
       const item = list[caseIdx % list.length];
-      onCaptureRow({ stage: item.substrate, result: item.result });
+      onCaptureRow({ stage: isSi ? item.substrateSi : item.substrate, result: isSi ? item.resultSi : item.result });
     } else {
       const list = ORG_CASES[mode] || ORG_CASES.alkene_alkyne;
       const item = list[caseIdx % list.length];
-      onCaptureRow({ substrate: item.substrate, reagent: item.reagent, result: item.result });
+      onCaptureRow({
+        substrate: isSi ? item.substrateSi : item.substrate,
+        reagent: isSi ? item.reagentSi : item.reagent,
+        result: isSi ? item.resultSi : item.result,
+      });
     }
   };
 
@@ -229,7 +255,7 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
         <div className="rounded-xl border border-slate-200/80 bg-slate-950 p-4 text-slate-100 dark:border-white/10">
           <LabCanvasHeader
             title={isSi ? 'හුමාල ආසවන හා ලීබිග් ජල ඝනීභවන උපකරණය (98.5 °C)' : 'Steam Distillation & Liebig Water Condenser (98.5 °C)'}
-            readout={`${item.substrate} · ${item.reagent}`}
+            readout={`${isSi ? item.substrateSi : item.substrate} · ${isSi ? item.reagentSi : item.reagent}`}
             running={running}
             onToggleRun={() => setRunning((r) => !r)}
           />
@@ -269,14 +295,14 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
         <div className="flex flex-wrap gap-1.5">
           {list.map((c, idx) => (
             <LabChip
-              key={c.substrate}
+              key={`${c.substrate}-${c.reagent}-${idx}`}
               selected={caseIdx === idx}
               onClick={() => {
                 onSetInteraction?.('interacted', true);
                 setCaseIdx(idx);
               }}
             >
-              {c.substrate}
+              {isSi ? c.substrateSi : c.substrate}
             </LabChip>
           ))}
         </div>
@@ -486,10 +512,14 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
 
   const list = ORG_CASES[mode] || ORG_CASES.alkene_alkyne;
   const item = list[caseIdx % list.length];
-  const obsLines = wrapLines(item.result, 36);
+  const shownSub = isSi ? item.substrateSi : item.substrate;
+  const shownReag = isSi ? item.reagentSi : item.reagent;
+  const shownRes = isSi ? item.resultSi : item.result;
+  const obsLines = wrapLines(shownRes, isSi ? 32 : 36);
   const orgExamples: LabExamplePreset[] = list.map((c, idx) => ({
-    id: c.substrate,
+    id: `${c.substrate}-${c.reagent}-${idx}`,
     label: `${c.substrate} + ${c.reagent}`,
+    labelSi: `${c.substrateSi} + ${c.reagentSi}`,
     active: caseIdx === idx,
     onSelect: () => setCaseIdx(idx),
   }));
@@ -499,7 +529,7 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
       <div className="rounded-xl border border-slate-200/80 bg-slate-950 p-4 text-slate-100 dark:border-white/10">
         <LabCanvasHeader
           title={isSi ? 'කාබනික ක්‍රියාකාරී කාණ්ඩ හා සංස්ලේෂණ පීඨිකාව' : 'Organic Functional Group & Synthesis Bench'}
-          readout={`${item.substrate} · ${item.reagent}`}
+          readout={`${shownSub} · ${shownReag}`}
           running={running}
           onToggleRun={() => setRunning((r) => !r)}
         />
@@ -530,10 +560,10 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
 
             <rect x="102" y="30" width="308" height="122" rx="8" fill="#0f172a" stroke="#334155" strokeWidth="1.5" />
             <text x="118" y="54" fill="#7dd3fc" fontSize="12" fontWeight="bold" fontFamily="monospace">
-              {item.substrate}
+              {shownSub}
             </text>
             <text x="118" y="74" fill="#fcd34d" fontSize="11" fontFamily="monospace">
-              {item.reagent}
+              {shownReag}
             </text>
             {obsLines.map((line, idx) => (
               <text key={idx} x="118" y={98 + idx * 17} fill="#6ee7b7" fontSize="11" fontFamily="sans-serif">
@@ -547,7 +577,7 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
               <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-slate-400">
                 {isSi ? 'අණුක ව්‍යුහය' : '2D Skeletal Formula'}
               </div>
-              <SmilesStructure smiles={item.smiles} label={item.substrate} width={145} height={95} />
+              <SmilesStructure smiles={item.smiles} label={shownSub} width={145} height={95} />
             </div>
           )}
         </div>
@@ -558,14 +588,14 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
       <div className="flex flex-wrap gap-1.5">
         {list.map((c, idx) => (
           <LabChip
-            key={c.substrate}
+            key={`${c.substrate}-${c.reagent}-${idx}`}
             selected={caseIdx === idx}
             onClick={() => {
               onSetInteraction?.('interacted', true);
               setCaseIdx(idx);
             }}
           >
-            {c.substrate}
+            {isSi ? c.substrateSi : c.substrate}
           </LabChip>
         ))}
       </div>

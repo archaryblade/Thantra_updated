@@ -1,4 +1,5 @@
 import type { LabPractical } from './labTypes.ts';
+import { getPracticalSi } from './labCatalogSi.ts';
 import { getApparatusSpecs, getStepCoachInfo, type ApparatusIconKind } from './labWorkbenchData.ts';
 
 export type LabWorkbenchMode = 'guided' | 'sandbox';
@@ -34,11 +35,11 @@ export interface WorkbenchEvalContext {
 export interface WorkbenchStepDef {
   id: string;
   title: string;
-  titleSi: string; // TODO(teacher-review): verify Sinhala lab terminology where generated
+  titleSi: string;
   instruction: string;
-  instructionSi: string; // TODO(teacher-review): verify Sinhala step translation
+  instructionSi: string;
   why: string;
-  whySi: string; // TODO(teacher-review): verify Sinhala pedagogical explanation
+  whySi: string;
   highlightControl?: string;
   done: (ctx: WorkbenchEvalContext) => boolean;
 }
@@ -47,11 +48,11 @@ export interface WorkbenchMistakeRule {
   id: string;
   severity: 'warning' | 'error';
   title: string;
-  titleSi: string; // TODO(teacher-review)
+  titleSi: string;
   message: string;
-  messageSi: string; // TODO(teacher-review)
+  messageSi: string;
   why: string;
-  whySi: string; // TODO(teacher-review)
+  whySi: string;
   active: (ctx: WorkbenchEvalContext) => boolean;
 }
 
@@ -403,6 +404,7 @@ function buildHydrostaticsDef(practical: LabPractical, mode: string): WorkbenchD
 
 function buildGenericDef(practical: LabPractical): WorkbenchDefinition {
   const rawApps = getApparatusSpecs(practical);
+  const siOverlay = getPracticalSi(practical.id);
   const apparatus: WorkbenchApparatusItem[] = rawApps.map((a, idx) => ({
     ...a,
     slotId: `slot-${idx}`,
@@ -413,12 +415,13 @@ function buildGenericDef(practical: LabPractical): WorkbenchDefinition {
   const steps: WorkbenchStepDef[] = practical.steps.map((s, idx) => {
     const coach = getStepCoachInfo(practical, idx);
     const total = practical.steps.length;
+    const stepSi = siOverlay?.steps[idx];
     return {
       id: `step-${idx}`,
       title: s.title,
-      titleSi: s.title, // TODO(teacher-review): translate individual catalog step titles to Sinhala
+      titleSi: stepSi?.title || s.title,
       instruction: s.instruction,
-      instructionSi: s.instruction, // TODO(teacher-review): translate step instructions to Sinhala
+      instructionSi: stepSi?.instruction || s.instruction,
       why: coach.whyEn,
       whySi: coach.whySi,
       highlightControl: s.highlightControl,
@@ -520,11 +523,32 @@ function buildGenericDef(practical: LabPractical): WorkbenchDefinition {
 
 export function getWorkbenchDef(practical: LabPractical): WorkbenchDefinition {
   const mode = String(practical.simParams.mode || '');
-  if (mode === 'latent_fusion') {
-    return buildLatentFusionDef(practical);
-  }
-  if (practical.simEngine === 'hydrostatics_fluid') {
-    return buildHydrostaticsDef(practical, mode);
-  }
-  return buildGenericDef(practical);
+  const baseDef =
+    mode === 'latent_fusion'
+      ? buildLatentFusionDef(practical)
+      : practical.simEngine === 'hydrostatics_fluid'
+        ? buildHydrostaticsDef(practical, mode)
+        : buildGenericDef(practical);
+
+  const totalApparatus = baseDef.apparatus.length;
+  const assembleStep: WorkbenchStepDef = {
+    id: 'assemble_apparatus',
+    title: 'Place Apparatus on the Bench',
+    titleSi: 'මේසය මත උපකරණ සකසන්න',
+    instruction:
+      'Click or drag each apparatus item from the left Apparatus Box into its bench slot (or click Place All).',
+    instructionSi:
+      'වම් පස උපකරණ පෙට්ටියෙන් එක් එක් උපකරණය මේසයේ අදාළ ස්ථානයට අදින්න හෝ ක්ලික් කරන්න (නැතහොත් සියල්ල තබන්න ඔබන්න).',
+    why: 'Identifying and placing each instrument before taking readings mirrors real lab bench preparation and prevents missing equipment.',
+    whySi:
+      'මිනුම් ගැනීමට පෙර සෑම උපකරණයක්ම හඳුනාගෙන මේසය මත සැකසීම සැබෑ විද්‍යාගාර සූදානම තහවුරු කරයි.',
+    highlightControl: 'apparatus',
+    done: (ctx) => ctx.state.placedIds.length >= totalApparatus,
+  };
+
+  return {
+    apparatus: baseDef.apparatus,
+    steps: [assembleStep, ...baseDef.steps],
+    mistakeRules: baseDef.mistakeRules,
+  };
 }

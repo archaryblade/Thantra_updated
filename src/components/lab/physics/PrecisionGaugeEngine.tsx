@@ -171,21 +171,26 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
       onCaptureRow({ trial: `${trialNo}`, msr: readout.msr, vsr: readout.sub, reading: readout.corrected });
       setTrialNo((n) => n + 1);
     } else if (mode === 'micrometer') {
-      onCaptureRow({ trial: `Pos ${trialNo}`, msr: readout.msr, csr: readout.sub, reading: readout.corrected });
+      onCaptureRow({ trial: `${isSi ? 'ස්ථානය' : 'Pos'} ${trialNo}`, msr: readout.msr, csr: readout.sub, reading: readout.corrected });
       setTrialNo((n) => n + 1);
     } else if (mode === 'spherometer') {
-      onCaptureRow({ trial: `Curve ${trialNo}`, h: readout.corrected, a: spheroA, R: readout.R ?? 0 });
+      onCaptureRow({ trial: `${isSi ? 'වක්‍රය' : 'Curve'} ${trialNo}`, h: readout.corrected, a: spheroA, R: readout.R ?? 0 });
       setTrialNo((n) => n + 1);
     } else if (mode === 'microscope') {
       const diff = Number(Math.abs(readout.raw - firstPinMm).toFixed(2));
-      onCaptureRow({ axis: microAxis, x1: firstPinMm, x2: readout.raw, diff });
+      onCaptureRow({
+        axis: isSi ? (microAxis === 'Horizontal' ? 'තිරස්' : 'සිරස්') : microAxis,
+        x1: firstPinMm,
+        x2: readout.raw,
+        diff,
+      });
     } else {
       const stageLabel =
         microStage === 'x'
-          ? 'x (Ink mark)'
+          ? isSi ? 'x (තීන්ත ලකුණ)' : 'x (Ink mark)'
           : microStage === 'y'
-            ? 'y (Apparent mark)'
-            : 'z (Lycopodium top)';
+            ? isSi ? 'y (දෘශ්‍ය ලකුණ)' : 'y (Apparent mark)'
+            : isSi ? 'z (ලයිකොපෝඩියම් ඉහළ)' : 'z (Lycopodium top)';
       onCaptureRow({ stage: stageLabel, y: readout.raw });
     }
   };
@@ -359,7 +364,7 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
 
   const readoutText = `${readout.corrected.toFixed(mode === 'vernier' ? 1 : 2)} mm${
     zeroErrorMm !== 0
-      ? ` (${isSi ? 'මූලික' : 'Raw'} ${readout.raw.toFixed(mode === 'vernier' ? 1 : 2)} · ZE ${zeroErrorMm > 0 ? `+${zeroErrorMm}` : zeroErrorMm})`
+      ? ` (${isSi ? 'මූලික' : 'Raw'} ${readout.raw.toFixed(mode === 'vernier' ? 1 : 2)} · ${isSi ? 'ශූ.දෝ.' : 'ZE'} ${zeroErrorMm > 0 ? `+${zeroErrorMm}` : zeroErrorMm})`
       : ''
   }`;
 
@@ -759,7 +764,7 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
                   {ze > 0 ? `+${ze}` : ze === 0 ? '0.00' : ze} mm
                 </LabChip>
               ))}
-              {zeroErrorMm !== 0 && (
+              {zeroErrorMm !== 0 ? (
                 <LabButton
                   size="xs"
                   variant={zeChecked ? 'emerald' : 'amber'}
@@ -769,6 +774,11 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
                   {zeChecked
                     ? isSi ? 'ශූන්‍ය දෝෂය නිවැරදි කළා' : 'ZE Subtracted'
                     : isSi ? 'ශූන්‍ය දෝෂය සටහන් කරන්න' : 'Verify Zero Error'}
+                </LabButton>
+              ) : (
+                <LabButton size="xs" variant="secondary" disabled>
+                  <CheckCircle2 className="h-3 w-3" />
+                  {isSi ? 'ශූන්‍ය දෝෂයක් නැත' : 'No Zero Error'}
                 </LabButton>
               )}
             </div>
@@ -820,6 +830,15 @@ export const PrecisionGaugeEngine: React.FC<SimEngineProps> = ({
         unit="mm"
         leastCount={mode === 'vernier' ? 0.1 : 0.01}
         zeroError={zeroErrorMm}
+        stepUnit={mode === 'vernier' ? 0.1 : 0.01}
+        onNudgeStep={
+          mode === 'refractive_microscope'
+            ? undefined
+            : (delta) => {
+                setTrueValMm((v) => clamp(Number((v + delta).toFixed(mode === 'vernier' ? 1 : 2)), 0, maxMm));
+                onSetInteraction?.('interacted', true);
+              }
+        }
         enableReadingCheck
         onReadingVerified={() => onSetInteraction?.('interacted', true)}
         verifyLabel={isSi ? 'ඔබ කියවූ මූලික පාඨාංකය (mm):' : 'Check scale reading (mm):'}

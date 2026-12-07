@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Eye, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Eye, AlertTriangle } from 'lucide-react';
 import { useI18n } from '../../hooks/useI18n.ts';
 import { LabButton, LabSlider } from './LabControls.tsx';
 
@@ -23,6 +23,9 @@ export interface ScaleLoupeProps {
   /** Parallax shift in eye angle (-2 = looking from above, 0 = eye level, +2 = looking from below) */
   parallaxLevel?: number;
   onParallaxChange?: (next: number) => void;
+  /** Optional fine-step nudge handler (< and > stepper buttons flanking the magnified scale) */
+  onNudgeStep?: (delta: number) => void;
+  stepUnit?: number;
   /** Optional "Enter your reading" verification gate before logging */
   enableReadingCheck?: boolean;
   onReadingVerified?: (enteredVal: number) => void;
@@ -39,6 +42,8 @@ export const ScaleLoupe: React.FC<ScaleLoupeProps> = ({
   zeroError = 0,
   parallaxLevel = 0,
   onParallaxChange,
+  onNudgeStep,
+  stepUnit,
   enableReadingCheck = false,
   onReadingVerified,
   verifyLabel,
@@ -116,9 +121,21 @@ export const ScaleLoupe: React.FC<ScaleLoupeProps> = ({
         </span>
       </div>
 
-      {/* High-contrast dark optical lens stage */}
-      <div className="overflow-hidden rounded-lg border border-slate-700/80 bg-slate-950 p-2 text-slate-100">
-        <svg viewBox="0 0 320 112" fill="currentColor" className="h-auto w-full select-none">
+      {/* High-contrast dark optical lens stage + optional fine < / > steppers */}
+      <div className="flex items-stretch gap-1.5">
+        {onNudgeStep && (
+          <button
+            type="button"
+            onClick={() => onNudgeStep(-(stepUnit ?? leastCount))}
+            aria-label={isSi ? 'අඩු කරන්න' : 'Decrease reading'}
+            title={`-${stepUnit ?? leastCount} ${unit}`}
+            className="flex w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-900/90 text-amber-400 transition-colors hover:border-[var(--accent-primary)] hover:bg-slate-800 hover:text-amber-300"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+        )}
+        <div className="min-w-0 flex-1 overflow-hidden rounded-lg border border-slate-700/80 bg-slate-950 p-1.5 text-slate-100">
+          <svg viewBox="0 0 320 112" fill="currentColor" className="mx-auto max-h-[124px] w-full select-none">
           {(kind === 'thermometer' || kind === 'burette_meniscus') && (() => {
             const centerVal = value;
             const stepUnit = kind === 'thermometer' ? 1 : 0.2;
@@ -258,11 +275,23 @@ export const ScaleLoupe: React.FC<ScaleLoupeProps> = ({
             </>
           )}
         </svg>
+        </div>
+        {onNudgeStep && (
+          <button
+            type="button"
+            onClick={() => onNudgeStep(stepUnit ?? leastCount)}
+            aria-label={isSi ? 'වැඩි කරන්න' : 'Increase reading'}
+            title={`+${stepUnit ?? leastCount} ${unit}`}
+            className="flex w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-900/90 text-amber-400 transition-colors hover:border-[var(--accent-primary)] hover:bg-slate-800 hover:text-amber-300"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        )}
       </div>
 
       {onParallaxChange && (kind === 'thermometer' || kind === 'burette_meniscus') && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <div className="min-w-[180px] flex-1">
+        <div className="mt-2.5 flex items-center gap-2">
+          <div className="min-w-0 flex-1">
             <LabSlider
               label={isSi ? 'ඇස් මට්ටම (අසම්පාතය)' : 'Eye-Level Angle (Parallax)'}
               valueText={parallaxLevel === 0 ? (isSi ? 'නිවැරදි 0.0' : 'Eye-Level (0)') : `${parallaxLevel > 0 ? '+' : ''}${parallaxLevel.toFixed(1)}`}
@@ -273,48 +302,59 @@ export const ScaleLoupe: React.FC<ScaleLoupeProps> = ({
               onChange={onParallaxChange}
             />
           </div>
-          {hasParallax && (
-            <LabButton size="xs" variant="emerald" onClick={() => onParallaxChange(0)}>
-              {isSi ? 'ඇස් මට්ටමට' : 'Align Eye'}
-            </LabButton>
-          )}
+          <LabButton
+            size="xs"
+            variant={hasParallax ? 'emerald' : 'secondary'}
+            disabled={!hasParallax}
+            onClick={() => onParallaxChange(0)}
+            className="shrink-0"
+          >
+            {isSi ? 'ඇස් මට්ටමට' : 'Align Eye'}
+          </LabButton>
         </div>
       )}
 
       {enableReadingCheck && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-2.5 dark:border-white/10">
-          <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
-            {verifyLabel || (isSi ? 'ඔබේ පාඨාංකය ඇතුළත් කරන්න:' : 'Enter your reading:')}
-          </label>
-          <input
-            type="number"
-            step={leastCount}
-            value={entryText}
-            onChange={(e) => {
-              setEntryText(e.target.value);
-              setCheckFeedback('idle');
-            }}
-            placeholder={apparentVal.toFixed(decimals)}
-            className="w-24 rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-xs text-slate-900 tabular-nums focus:border-[var(--accent-primary)] focus:outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
-          />
-          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{unit}</span>
-          <LabButton size="xs" variant="active" onClick={handleCheck}>
-            {isSi ? 'පරීක්ෂා කරන්න' : 'Verify Reading'}
-          </LabButton>
-          {checkFeedback === 'ok' && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              {isSi ? 'නිවැරදියි!' : 'Verified!'}
-            </span>
-          )}
-          {checkFeedback === 'mismatch' && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              {hasParallax
-                ? isSi ? 'පළමුව ඇස් මට්ටම 0 ට සකසන්න.' : 'Align eye level to 0 first.'
-                : isSi ? `±${leastCount} ${unit} ඇතුළත නැවත කියවන්න.` : `Check scale within ±${leastCount} ${unit}.`}
-            </span>
-          )}
+        <div className="mt-2.5 space-y-1.5 border-t border-slate-200/70 pt-2.5 dark:border-white/10">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
+              {verifyLabel || (isSi ? 'ඔබේ පාඨාංකය ඇතුළත් කරන්න:' : 'Enter your reading:')}
+            </label>
+            <input
+              type="number"
+              step={leastCount}
+              value={entryText}
+              onChange={(e) => {
+                setEntryText(e.target.value);
+                setCheckFeedback('idle');
+              }}
+              placeholder={apparentVal.toFixed(decimals)}
+              className="w-24 rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-xs text-slate-900 tabular-nums focus:border-[var(--accent-primary)] focus:outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
+            />
+            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{unit}</span>
+            <LabButton size="xs" variant="active" onClick={handleCheck}>
+              {isSi ? 'පරීක්ෂා කරන්න' : 'Verify Reading'}
+            </LabButton>
+          </div>
+          <div className="flex min-h-[20px] items-center text-[11px]">
+            {checkFeedback === 'ok' ? (
+              <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                {isSi ? 'නිවැරදියි!' : 'Verified!'}
+              </span>
+            ) : checkFeedback === 'mismatch' ? (
+              <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                {hasParallax
+                  ? isSi ? 'පළමුව ඇස් මට්ටම 0 ට සකසන්න.' : 'Align eye level to 0 first.'
+                  : isSi ? `±${leastCount} ${unit} ඇතුළත නැවත කියවන්න.` : `Check scale within ±${leastCount} ${unit}.`}
+              </span>
+            ) : (
+              <span className="text-slate-400 dark:text-slate-500">
+                {isSi ? 'විශාලක පරිමාණය කියවා අගය ඇතුළත් කරන්න' : 'Read the magnified scale above and enter your value'}
+              </span>
+            )}
+          </div>
         </div>
       )}
     </div>

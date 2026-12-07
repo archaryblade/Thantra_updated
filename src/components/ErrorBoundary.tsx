@@ -23,7 +23,10 @@ export class ErrorBoundary extends React.Component<
 
   render(): React.ReactNode {
     if (!this.state.error) return this.props.children;
-    const rawMsg = this.state.error.message || 'An unexpected error occurred.';
+    const isSi = typeof document !== 'undefined' && document.documentElement.lang === 'si';
+    const rawMsg =
+      this.state.error.message ||
+      (isSi ? 'අනපේක්ෂිත දෝෂයක් ඇති විය.' : 'An unexpected error occurred.');
     let readable = rawMsg;
     try {
       const parsed = JSON.parse(rawMsg) as { error?: string; operationType?: string; path?: string };
@@ -36,7 +39,9 @@ export class ErrorBoundary extends React.Component<
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-slate-100">
         <div className="w-full max-w-md rounded-2xl border border-rose-500/30 bg-slate-900 p-6 shadow-2xl space-y-4">
-          <div className="text-lg font-bold text-rose-400">Thantra-Nous Recovery</div>
+          <div className="text-lg font-bold text-rose-400">
+            {isSi ? 'තන්ත්‍ර-නෝස් ප්‍රතිසාධනය' : 'Thantra-Nous Recovery'}
+          </div>
           <p className="text-sm text-slate-300 leading-relaxed">{readable}</p>
           <div className="flex items-center gap-3">
             <button
@@ -44,7 +49,7 @@ export class ErrorBoundary extends React.Component<
               onClick={() => window.location.reload()}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500"
             >
-              Reload App
+              {isSi ? 'යෙදුම නැවත පූරණය කරන්න' : 'Reload App'}
             </button>
           </div>
         </div>

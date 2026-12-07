@@ -87,13 +87,13 @@ export const ThermochemistryEngine: React.FC<SimEngineProps> = ({
     if (!mixed) return;
     if (mode === 'neutralization') {
       onCaptureRow({
-        pair: curNeut.label,
+        pair: isSi ? curNeut.labelSi : curNeut.label,
         dT: effDT,
         dH: effDH,
       });
     } else {
       onCaptureRow({
-        step: curHess.label,
+        step: isSi ? curHess.labelSi : curHess.label,
         dT: effDT,
         dH: effDH,
       });
@@ -200,7 +200,8 @@ export const ThermochemistryEngine: React.FC<SimEngineProps> = ({
             {isSi ? 'කාල-උෂ්ණත්ව සිසිලන ප්‍රස්තාරය' : 'Time–Temperature Cooling Extrapolation'}
           </text>
           <text x="376" y="158" textAnchor="middle" fill="#cbd5e1" fontSize="9.5" fontFamily="monospace">
-            {isSi ? 'කාලය (min) →' : 'Time (min) →'} {mixed ? `ΔT = +${effDT.toFixed(2)} °C` : 'Baseline T₀ = 28.0 °C'}
+            {isSi ? 'කාලය (min) →' : 'Time (min) →'}{' '}
+            {mixed ? `ΔT = +${effDT.toFixed(2)} °C` : isSi ? 'ආරම්භක T₀ = 28.0 °C' : 'Baseline T₀ = 28.0 °C'}
           </text>
         </svg>
       </div>

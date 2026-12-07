@@ -125,9 +125,22 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
     setB01(c01);
   };
 
+  const sampleLabel =
+    sampleItem === 'Watch glass'
+      ? isSi
+        ? 'ඔරලෝසු වීදුරුව'
+        : 'Watch glass'
+      : sampleItem === 'Watch glass + Na2CO3'
+        ? isSi
+          ? 'ඔරලෝසු වීදුරුව + Na₂CO₃'
+          : 'Watch glass + Na2CO3'
+        : isSi
+          ? '250 cm³ ජලය'
+          : '250 cm³ Water';
+
   const handleCapture = () => {
     onSetInteraction?.('interacted', true);
-    if (mode === 'glassware_balance') onCaptureRow({ item: sampleItem, mass: riderTotal });
+    if (mode === 'glassware_balance') onCaptureRow({ item: sampleLabel, mass: riderTotal });
     else if (mode === 'standard_solution') onCaptureRow({ conc: targetConc, vol: flaskVol, mass: solMassG });
     else if (mode === 'molar_vol_o2') onCaptureRow({ mO2: gasOut.mO2 ?? 0.28, vGas: gasOut.vGas ?? 223, vmStp: gasOut.vmStp ?? 22.4 });
     else onCaptureRow({ mMg: mgMass, vH2: gasOut.vH2 ?? 42.1, ar: gasOut.ar ?? 24.3 });
@@ -393,10 +406,10 @@ export const GlasswareBalanceGasEngine: React.FC<SimEngineProps> = ({
               })}
 
               <text x="329" y={Math.max(42, gasTopY - 6)} textAnchor="middle" fill="#fcd34d" fontSize="10" fontFamily="monospace">
-                {mode === 'molar_vol_o2' ? 'O₂ Gas' : 'H₂ Gas'}
+                {mode === 'molar_vol_o2' ? (isSi ? 'O₂ වායුව' : 'O₂ Gas') : isSi ? 'H₂ වායුව' : 'H₂ Gas'}
               </text>
               <text x="98" y="166" textAnchor="middle" fill="#cbd5e1" fontSize="9.5" fontFamily="monospace">
-                {mode === 'molar_vol_o2' ? 'KMnO₄(s) + Δ' : 'Mg + dil. HCl'}
+                {mode === 'molar_vol_o2' ? 'KMnO₄(s) + Δ' : isSi ? 'Mg + තනුක HCl' : 'Mg + dil. HCl'}
               </text>
             </>
           )}

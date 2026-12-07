@@ -3034,13 +3034,17 @@ export default function App() {
 
       <main
         className={`relative z-10 mx-auto pb-6 ${
-          isMatteSidebar
-            ? 'max-w-7xl px-6 py-7 sm:px-8'
-            : isSwissEditorial
-              ? 'max-w-5xl px-6 py-8 sm:px-10'
-              : isBentoTelemetry
-                ? 'max-w-7xl px-4 py-6 sm:px-6 lg:pl-24'
-                : 'max-w-7xl px-4 py-6 sm:px-6'
+          tab === 'lab' && Boolean(selectedLabPracticalId)
+            ? isBentoTelemetry
+              ? 'max-w-[1660px] px-3 py-3 sm:px-5 lg:pl-24'
+              : 'max-w-[1660px] px-3 py-3 sm:px-5'
+            : isMatteSidebar
+              ? 'max-w-7xl px-6 py-7 sm:px-8'
+              : isSwissEditorial
+                ? 'max-w-5xl px-6 py-8 sm:px-10'
+                : isBentoTelemetry
+                  ? 'max-w-7xl px-4 py-6 sm:px-6 lg:pl-24'
+                  : 'max-w-7xl px-4 py-6 sm:px-6'
         }`}
       >
         <AnimatePresence mode="wait">
@@ -3411,7 +3415,7 @@ export default function App() {
               : 'border-slate-900/[0.08] text-slate-500 dark:border-white/[0.08] dark:text-zinc-400'
           }`}
         >
-          <span>Created by</span>
+          <span>{lang === 'si' ? 'නිර්මාණය' : 'Created by'}</span>
           <a
             href="https://github.com/archaryblade/Tantra"
             target="_blank"

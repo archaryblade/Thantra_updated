@@ -19,6 +19,7 @@ interface VseprSpec {
   bp: number;
   lp: number;
   shape: string;
+  shapeSi: string;
   angle: string;
   centralColor: number;
   ligandColor: number;
@@ -49,26 +50,26 @@ const OCT: [number, number, number][] = [
 ];
 
 const VSEPR_SPECIES: VseprSpec[] = [
-  { id: 'BeCl2', bp: 2, lp: 0, shape: 'Linear', angle: '180°', centralColor: 0x38bdf8, ligandColor: 0x22c55e, bondOrder: 1, ligands: [[-1, 0, 0], [1, 0, 0]], lonePairs: [] },
-  { id: 'BF3', bp: 3, lp: 0, shape: 'Trigonal Planar', angle: '120°', centralColor: 0xf59e0b, ligandColor: 0xa3e635, bondOrder: 1, ligands: TP, lonePairs: [] },
-  { id: 'CH4', bp: 4, lp: 0, shape: 'Tetrahedral', angle: '109.5°', centralColor: 0x475569, ligandColor: 0xf8fafc, bondOrder: 1, ligands: TET, lonePairs: [] },
-  { id: 'NH3', bp: 3, lp: 1, shape: 'Trigonal Pyramidal', angle: '107°', centralColor: 0x3b82f6, ligandColor: 0xf8fafc, bondOrder: 1, ligands: TET.slice(1), lonePairs: [TET[0]] },
-  { id: 'H2O', bp: 2, lp: 2, shape: 'Bent / V-shape', angle: '104.5°', centralColor: 0xef4444, ligandColor: 0xf8fafc, bondOrder: 1, ligands: [TET[1], TET[2]], lonePairs: [TET[0], TET[3]] },
-  { id: 'O3', bp: 2, lp: 1, shape: 'Bent / Angular', angle: '117°', centralColor: 0xef4444, ligandColor: 0xf87171, bondOrder: 1.5, ligands: [TP[1], TP[2]], lonePairs: [TP[0]] },
-  { id: 'PCl3', bp: 3, lp: 1, shape: 'Trigonal Pyramidal', angle: '100°', centralColor: 0xf97316, ligandColor: 0x22c55e, bondOrder: 1, ligands: TET.slice(1), lonePairs: [TET[0]] },
-  { id: 'SF6', bp: 6, lp: 0, shape: 'Octahedral', angle: '90°', centralColor: 0xeab308, ligandColor: 0xa3e635, bondOrder: 1, ligands: OCT, lonePairs: [] },
-  { id: 'SF4', bp: 4, lp: 1, shape: 'See-saw', angle: '101.6°, 173°', centralColor: 0xeab308, ligandColor: 0xa3e635, bondOrder: 1, ligands: [[0, 1, 0], [0, -1, 0], [0.866, 0, 0.5], [0.866, 0, -0.5]], lonePairs: [[-1, 0, 0]] },
-  { id: 'ClF3', bp: 3, lp: 2, shape: 'T-shaped', angle: '87.5°', centralColor: 0x22c55e, ligandColor: 0xa3e635, bondOrder: 1, ligands: [[0, 1, 0], [0, -1, 0], [1, 0, 0]], lonePairs: [[-0.5, 0, 0.866], [-0.5, 0, -0.866]] },
-  { id: 'XeF2', bp: 2, lp: 3, shape: 'Linear', angle: '180°', centralColor: 0x06b6d4, ligandColor: 0xa3e635, bondOrder: 1, ligands: [[0, 1, 0], [0, -1, 0]], lonePairs: [[1, 0, 0], [-0.5, 0, 0.866], [-0.5, 0, -0.866]] },
-  { id: 'XeF4', bp: 4, lp: 2, shape: 'Square Planar', angle: '90°', centralColor: 0x06b6d4, ligandColor: 0xa3e635, bondOrder: 1, ligands: [[SQ2, 0, SQ2], [-SQ2, 0, SQ2], [SQ2, 0, -SQ2], [-SQ2, 0, -SQ2]], lonePairs: [[0, 1, 0], [0, -1, 0]] },
-  { id: 'IF5', bp: 5, lp: 1, shape: 'Square Pyramidal', angle: '82°, 90°', centralColor: 0xa855f7, ligandColor: 0xa3e635, bondOrder: 1, ligands: [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]], lonePairs: [[0, -1, 0]] },
-  { id: 'NH4+', bp: 4, lp: 0, shape: 'Tetrahedral', angle: '109.5°', centralColor: 0x3b82f6, ligandColor: 0xf8fafc, bondOrder: 1, ligands: TET, lonePairs: [] },
-  { id: 'SO4^2-', bp: 4, lp: 0, shape: 'Tetrahedral', angle: '109.5°', centralColor: 0xeab308, ligandColor: 0xef4444, bondOrder: 2, ligands: TET, lonePairs: [] },
-  { id: 'CO3^2-', bp: 3, lp: 0, shape: 'Trigonal Planar', angle: '120°', centralColor: 0x475569, ligandColor: 0xef4444, bondOrder: 1.5, ligands: TP, lonePairs: [] },
-  { id: 'NO3-', bp: 3, lp: 0, shape: 'Trigonal Planar', angle: '120°', centralColor: 0x3b82f6, ligandColor: 0xef4444, bondOrder: 1.5, ligands: TP, lonePairs: [] },
-  { id: 'O2', bp: 1, lp: 2, shape: 'Diatomic Linear (O=O)', angle: '180°', centralColor: 0xef4444, ligandColor: 0xef4444, bondOrder: 2, ligands: [[1, 0, 0]], lonePairs: [[-0.5, 0.866, 0], [-0.5, -0.866, 0]] },
-  { id: 'N2', bp: 1, lp: 1, shape: 'Diatomic Linear (N≡N)', angle: '180°', centralColor: 0x3b82f6, ligandColor: 0x3b82f6, bondOrder: 3, ligands: [[1, 0, 0]], lonePairs: [[-1, 0, 0]] },
-  { id: 'H2', bp: 1, lp: 0, shape: 'Diatomic Linear (H-H)', angle: '180°', centralColor: 0xf8fafc, ligandColor: 0xf8fafc, bondOrder: 1, ligands: [[1, 0, 0]], lonePairs: [] },
+  { id: 'BeCl2', bp: 2, lp: 0, shape: 'Linear', shapeSi: 'රේඛීය', angle: '180°', centralColor: 0x38bdf8, ligandColor: 0x22c55e, bondOrder: 1, ligands: [[-1, 0, 0], [1, 0, 0]], lonePairs: [] },
+  { id: 'BF3', bp: 3, lp: 0, shape: 'Trigonal Planar', shapeSi: 'ත්‍රිකෝණාකාර තලීය', angle: '120°', centralColor: 0xf59e0b, ligandColor: 0xa3e635, bondOrder: 1, ligands: TP, lonePairs: [] },
+  { id: 'CH4', bp: 4, lp: 0, shape: 'Tetrahedral', shapeSi: 'චතුස්තලීය', angle: '109.5°', centralColor: 0x475569, ligandColor: 0xf8fafc, bondOrder: 1, ligands: TET, lonePairs: [] },
+  { id: 'NH3', bp: 3, lp: 1, shape: 'Trigonal Pyramidal', shapeSi: 'ත්‍රිකෝණාකාර පිරමිඩීය', angle: '107°', centralColor: 0x3b82f6, ligandColor: 0xf8fafc, bondOrder: 1, ligands: TET.slice(1), lonePairs: [TET[0]] },
+  { id: 'H2O', bp: 2, lp: 2, shape: 'Bent / V-shape', shapeSi: 'නැමුණු / V-හැඩැති', angle: '104.5°', centralColor: 0xef4444, ligandColor: 0xf8fafc, bondOrder: 1, ligands: [TET[1], TET[2]], lonePairs: [TET[0], TET[3]] },
+  { id: 'O3', bp: 2, lp: 1, shape: 'Bent / Angular', shapeSi: 'නැමුණු / කෝණික', angle: '117°', centralColor: 0xef4444, ligandColor: 0xf87171, bondOrder: 1.5, ligands: [TP[1], TP[2]], lonePairs: [TP[0]] },
+  { id: 'PCl3', bp: 3, lp: 1, shape: 'Trigonal Pyramidal', shapeSi: 'ත්‍රිකෝණාකාර පිරමිඩීය', angle: '100°', centralColor: 0xf97316, ligandColor: 0x22c55e, bondOrder: 1, ligands: TET.slice(1), lonePairs: [TET[0]] },
+  { id: 'SF6', bp: 6, lp: 0, shape: 'Octahedral', shapeSi: 'අෂ්ටතලීය', angle: '90°', centralColor: 0xeab308, ligandColor: 0xa3e635, bondOrder: 1, ligands: OCT, lonePairs: [] },
+  { id: 'SF4', bp: 4, lp: 1, shape: 'See-saw', shapeSi: 'සී-සෝ හැඩැති', angle: '101.6°, 173°', centralColor: 0xeab308, ligandColor: 0xa3e635, bondOrder: 1, ligands: [[0, 1, 0], [0, -1, 0], [0.866, 0, 0.5], [0.866, 0, -0.5]], lonePairs: [[-1, 0, 0]] },
+  { id: 'ClF3', bp: 3, lp: 2, shape: 'T-shaped', shapeSi: 'T-හැඩැති', angle: '87.5°', centralColor: 0x22c55e, ligandColor: 0xa3e635, bondOrder: 1, ligands: [[0, 1, 0], [0, -1, 0], [1, 0, 0]], lonePairs: [[-0.5, 0, 0.866], [-0.5, 0, -0.866]] },
+  { id: 'XeF2', bp: 2, lp: 3, shape: 'Linear', shapeSi: 'රේඛීය', angle: '180°', centralColor: 0x06b6d4, ligandColor: 0xa3e635, bondOrder: 1, ligands: [[0, 1, 0], [0, -1, 0]], lonePairs: [[1, 0, 0], [-0.5, 0, 0.866], [-0.5, 0, -0.866]] },
+  { id: 'XeF4', bp: 4, lp: 2, shape: 'Square Planar', shapeSi: 'සමචතුරස්‍ර තලීය', angle: '90°', centralColor: 0x06b6d4, ligandColor: 0xa3e635, bondOrder: 1, ligands: [[SQ2, 0, SQ2], [-SQ2, 0, SQ2], [SQ2, 0, -SQ2], [-SQ2, 0, -SQ2]], lonePairs: [[0, 1, 0], [0, -1, 0]] },
+  { id: 'IF5', bp: 5, lp: 1, shape: 'Square Pyramidal', shapeSi: 'සමචතුරස්‍ර පිරමිඩීය', angle: '82°, 90°', centralColor: 0xa855f7, ligandColor: 0xa3e635, bondOrder: 1, ligands: [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]], lonePairs: [[0, -1, 0]] },
+  { id: 'NH4+', bp: 4, lp: 0, shape: 'Tetrahedral', shapeSi: 'චතුස්තලීය', angle: '109.5°', centralColor: 0x3b82f6, ligandColor: 0xf8fafc, bondOrder: 1, ligands: TET, lonePairs: [] },
+  { id: 'SO4^2-', bp: 4, lp: 0, shape: 'Tetrahedral', shapeSi: 'චතුස්තලීය', angle: '109.5°', centralColor: 0xeab308, ligandColor: 0xef4444, bondOrder: 2, ligands: TET, lonePairs: [] },
+  { id: 'CO3^2-', bp: 3, lp: 0, shape: 'Trigonal Planar', shapeSi: 'ත්‍රිකෝණාකාර තලීය', angle: '120°', centralColor: 0x475569, ligandColor: 0xef4444, bondOrder: 1.5, ligands: TP, lonePairs: [] },
+  { id: 'NO3-', bp: 3, lp: 0, shape: 'Trigonal Planar', shapeSi: 'ත්‍රිකෝණාකාර තලීය', angle: '120°', centralColor: 0x3b82f6, ligandColor: 0xef4444, bondOrder: 1.5, ligands: TP, lonePairs: [] },
+  { id: 'O2', bp: 1, lp: 2, shape: 'Diatomic Linear (O=O)', shapeSi: 'ද්වි-පරමාණුක රේඛීය (O=O)', angle: '180°', centralColor: 0xef4444, ligandColor: 0xef4444, bondOrder: 2, ligands: [[1, 0, 0]], lonePairs: [[-0.5, 0.866, 0], [-0.5, -0.866, 0]] },
+  { id: 'N2', bp: 1, lp: 1, shape: 'Diatomic Linear (N≡N)', shapeSi: 'ද්වි-පරමාණුක රේඛීය (N≡N)', angle: '180°', centralColor: 0x3b82f6, ligandColor: 0x3b82f6, bondOrder: 3, ligands: [[1, 0, 0]], lonePairs: [[-1, 0, 0]] },
+  { id: 'H2', bp: 1, lp: 0, shape: 'Diatomic Linear (H-H)', shapeSi: 'ද්වි-පරමාණුක රේඛීය (H-H)', angle: '180°', centralColor: 0xf8fafc, ligandColor: 0xf8fafc, bondOrder: 1, ligands: [[1, 0, 0]], lonePairs: [] },
 ];
 
 function detectSoftwareWebGL(): boolean {
@@ -293,17 +294,56 @@ export const AtomicVseprEngine: React.FC<SimEngineProps> = ({
     };
   }, [mode, currentSpec, showLonePairs]);
 
+  const tubeModeLabels: Record<typeof tubeMode, string> = {
+    'Maltese Cross': isSi ? 'මෝල්ටීස් කුරුසය' : 'Maltese Cross',
+    'Paddle Wheel': isSi ? 'පැඩල් රෝදය' : 'Paddle Wheel',
+    'Electric Field': isSi ? 'විද්‍යුත් ක්ෂේත්‍රය' : 'Electric Field',
+    'Magnetic Field': isSi ? 'චුම්බක ක්ෂේත්‍රය' : 'Magnetic Field',
+  };
+
   const handleCapture = () => {
     if (mode === 'cathode_rays') {
       const obsMap: Record<typeof tubeMode, string> = {
-        'Maltese Cross': 'Sharp cross shadow on ZnS screen (rectilinear propagation)',
-        'Paddle Wheel': 'Mica wheel spins away from cathode (momentum of electrons)',
-        'Electric Field': fieldPol > 0 ? 'Beam deflects upward toward +ve plate' : fieldPol < 0 ? 'Beam deflects downward toward +ve plate' : 'Undeflected beam',
-        'Magnetic Field': fieldPol !== 0 ? 'Parabolic arc deflection by Lorentz force F = q(v × B)' : 'Undeflected beam',
+        'Maltese Cross': isSi
+          ? 'ZnS තිරය මත තියුණු කුරුස සෙවණැල්ල (සරල රේඛීය ගමන)'
+          : 'Sharp cross shadow on ZnS screen (rectilinear propagation)',
+        'Paddle Wheel': isSi
+          ? 'මයිකා රෝදය කැතෝඩයෙන් ඉවතට කැරකැවේ (ඉලෙක්ට්‍රෝන ගම්‍යතාව)'
+          : 'Mica wheel spins away from cathode (momentum of electrons)',
+        'Electric Field':
+          fieldPol > 0
+            ? isSi
+              ? 'කිරණය + තහඩුව දෙසට ඉහළට උත්ක්‍රමණය වේ'
+              : 'Beam deflects upward toward +ve plate'
+            : fieldPol < 0
+              ? isSi
+                ? 'කිරණය + තහඩුව දෙසට පහළට උත්ක්‍රමණය වේ'
+                : 'Beam deflects downward toward +ve plate'
+              : isSi
+                ? 'උත්ක්‍රමණය නොවූ කිරණය'
+                : 'Undeflected beam',
+        'Magnetic Field':
+          fieldPol !== 0
+            ? isSi
+              ? 'ලොරෙන්ට්ස් බලය F = q(v × B) නිසා පරාවලයික උත්ක්‍රමණය'
+              : 'Parabolic arc deflection by Lorentz force F = q(v × B)'
+            : isSi
+              ? 'උත්ක්‍රමණය නොවූ කිරණය'
+              : 'Undeflected beam',
       };
       onCaptureRow({
-        tube: tubeMode,
-        field: tubeMode.includes('Field') ? (fieldPol > 0 ? '+Ve' : fieldPol < 0 ? '-Ve' : 'Off') : 'None',
+        tube: tubeModeLabels[tubeMode],
+        field: tubeMode.includes('Field')
+          ? fieldPol > 0
+            ? '+Ve'
+            : fieldPol < 0
+              ? '-Ve'
+              : isSi
+                ? 'නිවා ඇත'
+                : 'Off'
+          : isSi
+            ? 'නැත'
+            : 'None',
         observation: obsMap[tubeMode],
       });
     } else {
@@ -311,7 +351,7 @@ export const AtomicVseprEngine: React.FC<SimEngineProps> = ({
         species: currentSpec.id,
         bp: currentSpec.bp,
         lp: currentSpec.lp,
-        shape: `${currentSpec.shape} (${currentSpec.angle})`,
+        shape: `${isSi ? currentSpec.shapeSi : currentSpec.shape} (${currentSpec.angle})`,
       });
     }
   };
@@ -394,7 +434,7 @@ export const AtomicVseprEngine: React.FC<SimEngineProps> = ({
         <div className="rounded-xl border border-slate-200/80 bg-slate-950 p-4 text-slate-100 dark:border-white/10">
           <LabCanvasHeader
             title={isSi ? 'රික්ත කෲක්ස් කැතෝඩ කිරණ නළය (p ≈ 0.01 mmHg)' : 'Evacuated Crookes Cathode Ray Tube (p ≈ 0.01 mmHg)'}
-            readout={`${isSi ? 'ආකාරය' : 'Mode'}: ${tubeMode}`}
+            readout={`${isSi ? 'ආකාරය' : 'Mode'}: ${tubeModeLabels[tubeMode]}`}
             running={running}
             onToggleRun={() => setRunning((r) => !r)}
           />
@@ -402,9 +442,13 @@ export const AtomicVseprEngine: React.FC<SimEngineProps> = ({
           <svg viewBox="0 0 540 195" fill="currentColor" className="h-auto w-full select-none">
             <path d="M 55 72 L 175 72 L 265 40 L 442 40 Q 468 92 442 144 L 265 144 L 175 112 L 55 112 Z" fill="#0f172a" stroke="#64748b" strokeWidth="2.5" />
             <rect x="72" y="78" width="10" height="28" fill="#cbd5e1" />
-            <text x="77" y="132" textAnchor="middle" fill="#fda4af" fontSize="9.5" fontFamily="monospace">- Cathode</text>
+            <text x="77" y="132" textAnchor="middle" fill="#fda4af" fontSize="9.5" fontFamily="monospace">
+              {isSi ? '- කැතෝඩය' : '- Cathode'}
+            </text>
             <rect x="135" y="76" width="8" height="32" fill="#f59e0b" />
-            <text x="139" y="132" textAnchor="middle" fill="#fcd34d" fontSize="9.5" fontFamily="monospace">+ Anode</text>
+            <text x="139" y="132" textAnchor="middle" fill="#fcd34d" fontSize="9.5" fontFamily="monospace">
+              {isSi ? '+ ඇනෝඩය' : '+ Anode'}
+            </text>
 
             <path d={`M 82 92 Q 260 92 436 ${92 - bendY}`} fill="none" stroke="#34d399" strokeWidth="8" strokeOpacity="0.4" />
             <path d={`M 82 92 Q 260 92 436 ${92 - bendY}`} fill="none" stroke="#6ee7b7" strokeWidth="2.4" />
@@ -439,7 +483,7 @@ export const AtomicVseprEngine: React.FC<SimEngineProps> = ({
                 <rect x="230" y="46" width="90" height="8" rx="2" fill={fieldPol > 0 ? '#ef4444' : '#38bdf8'} />
                 <rect x="230" y="130" width="90" height="8" rx="2" fill={fieldPol > 0 ? '#38bdf8' : '#ef4444'} />
                 <text x="275" y="34" textAnchor="middle" fill="#cbd5e1" fontSize="9.5" fontFamily="monospace">
-                  Top Plate: {fieldPol > 0 ? '+Ve' : fieldPol < 0 ? '-Ve' : '0V'}
+                  {isSi ? 'ඉහළ තහඩුව' : 'Top Plate'}: {fieldPol > 0 ? '+Ve' : fieldPol < 0 ? '-Ve' : '0V'}
                 </text>
               </>
             )}
@@ -481,7 +525,7 @@ export const AtomicVseprEngine: React.FC<SimEngineProps> = ({
                 setTubeMode(m);
               }}
             >
-              {m}
+              {tubeModeLabels[m]}
             </LabChip>
           ))}
         </div>
@@ -498,7 +542,7 @@ export const AtomicVseprEngine: React.FC<SimEngineProps> = ({
                 }}
                 className="font-mono"
               >
-                {isSi ? 'ධ්‍රැවීයතාව' : 'Polarity'} {p > 0 ? '+Ve' : p < 0 ? '-Ve' : 'Off'}
+                {isSi ? 'ධ්‍රැවීයතාව' : 'Polarity'} {p > 0 ? '+Ve' : p < 0 ? '-Ve' : isSi ? 'නිවා ඇත' : 'Off'}
               </LabChip>
             ))}
           </div>
@@ -517,7 +561,7 @@ export const AtomicVseprEngine: React.FC<SimEngineProps> = ({
       <div className="rounded-xl border border-slate-200/80 bg-slate-950 p-4 text-slate-100 dark:border-white/10">
         <LabCanvasHeader
           title={isSi ? '3D VSEPR අණුක ආකෘතිය · කරකවන්න / විශාලනය කරන්න' : '3D Interactive VSEPR Model · Drag to Orbit · Scroll to Zoom'}
-          readout={`${currentSpec.id} · ${currentSpec.bp} BP + ${currentSpec.lp} LP · ${currentSpec.shape} (${currentSpec.angle})`}
+          readout={`${currentSpec.id} · ${currentSpec.bp} BP + ${currentSpec.lp} LP · ${isSi ? currentSpec.shapeSi : currentSpec.shape} (${currentSpec.angle})`}
           running={running}
           onToggleRun={() => setRunning((r) => !r)}
           pauseLabel={t('lab.pauseSpin')}
@@ -527,8 +571,10 @@ export const AtomicVseprEngine: React.FC<SimEngineProps> = ({
         {webglError ? (
           <div className="flex h-[260px] flex-col items-center justify-center rounded-lg border border-dashed border-slate-700 text-center text-xs text-slate-300">
             <div className="font-mono text-sm font-bold text-sky-400">{currentSpec.id}</div>
-            <div className="mt-1">{currentSpec.shape} · {currentSpec.angle}</div>
-            <div className="mt-1 text-slate-400">{currentSpec.bp} Bonding Pairs · {currentSpec.lp} Lone Pairs</div>
+            <div className="mt-1">{isSi ? currentSpec.shapeSi : currentSpec.shape} · {currentSpec.angle}</div>
+            <div className="mt-1 text-slate-400">
+              {currentSpec.bp} {isSi ? 'බන්ධන යුගල' : 'Bonding Pairs'} · {currentSpec.lp} {isSi ? 'එකල යුගල' : 'Lone Pairs'}
+            </div>
           </div>
         ) : (
           <div ref={mountRef} className="h-[260px] w-full overflow-hidden rounded-lg bg-slate-950/60" />

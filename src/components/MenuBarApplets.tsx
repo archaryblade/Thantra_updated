@@ -210,7 +210,15 @@ export const DictionaryMenuBarApplet: React.FC<{
                       <button
                         type="button"
                         onClick={() => onToggleSaveWord(entry.word)}
-                        title={isSaved ? 'Remove from wordbank' : 'Save word'}
+                        title={
+                          isSaved
+                            ? isSi
+                              ? 'වචන බැංකුවෙන් ඉවත් කරන්න'
+                              : 'Remove from wordbank'
+                            : isSi
+                              ? 'වචනය සුරකින්න'
+                              : 'Save word'
+                        }
                         className={`rounded-md p-1.5 ${
                           isSaved
                             ? 'accent-text'

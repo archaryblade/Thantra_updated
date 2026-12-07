@@ -924,9 +924,9 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
             type="button"
             onClick={() => setNewBookmarkMode((m) => (m === 'capture' ? 'embed' : 'capture'))}
             className="glass-subtle rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200"
-            title="Default open mode for this link"
+            title={isSi ? 'මෙම සබැඳිය විවෘත කිරීමේ පෙරනිමි ආකාරය' : 'Default open mode for this link'}
           >
-            {newBookmarkMode === 'embed' ? 'Embed' : 'Capture'}
+            {newBookmarkMode === 'embed' ? (isSi ? 'එම්බෙඩ්' : 'Embed') : isSi ? 'ග්‍රහණය' : 'Capture'}
           </button>
           <button
             type="submit"
@@ -988,7 +988,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                       ? 'accent-btn'
                       : 'glass-subtle text-slate-600 dark:text-slate-300'
                   }`}
-                  title="Stream continuous throttled pointermove coordinates"
+                  title={isSi ? 'අඛණ්ඩව මවුස ඛණ්ඩාංක යවන්න' : 'Stream continuous throttled pointermove coordinates'}
                 >
                   <MousePointer2 className="h-3.5 w-3.5" />
                   <span>{isSi ? 'චලන' : 'Hover Move'}</span>
@@ -1002,7 +1002,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                       ? 'accent-btn'
                       : 'glass-subtle text-slate-600 dark:text-slate-300'
                   }`}
-                  title="Capture keyboard input when video stage is focused"
+                  title={isSi ? 'වීඩියෝව තෝරා ඇති විට යතුරුපුවරු ආදාන ග්‍රහණය කරන්න' : 'Capture keyboard input when video stage is focused'}
                 >
                   <Keyboard className="h-3.5 w-3.5" />
                   <span>{isSi ? 'යතුරු' : 'Keys'}</span>
@@ -1088,7 +1088,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
               {capturing && peerState?.agentArmed && (
                 <div className="pointer-events-none absolute right-3 top-3 flex items-center gap-1 rounded-lg bg-rose-600/90 px-2.5 py-1 text-[11px] font-semibold text-white">
                   <Radio className="h-3 w-3 animate-pulse" />
-                  <span>LIVE INPUT ARMED</span>
+                  <span>{isSi ? 'සජීවී ආදානය සක්‍රීයයි' : 'LIVE INPUT ARMED'}</span>
                 </div>
               )}
             </div>
@@ -1207,15 +1207,15 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                   <div className="glass-subtle flex items-center justify-between rounded-xl px-3 py-2">
                     <div>
                       <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Room Code
+                        {isSi ? 'කාමර කේතය' : 'Room Code'}
                       </div>
                       <div className="font-mono text-sm font-bold tracking-widest text-slate-900 dark:text-white">
                         {sessionCreds.roomId}
                       </div>
                     </div>
                     <div className="text-right font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                      <div>Viewers: {peerState?.viewerCount ?? 0}</div>
-                      <div>Agent: {peerState?.agentConnected ? 'Online' : 'Waiting'}</div>
+                      <div>{isSi ? 'නරඹන්නන්' : 'Viewers'}: {peerState?.viewerCount ?? 0}</div>
+                      <div>{isSi ? 'නියෝජිතයා' : 'Agent'}: {peerState?.agentConnected ? (isSi ? 'සම්බන්ධයි' : 'Online') : isSi ? 'රැඳී සිටී' : 'Waiting'}</div>
                     </div>
                   </div>
 
@@ -1223,7 +1223,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                     <div className="flex items-center gap-3 rounded-xl border border-slate-200/50 bg-white/70 p-2.5 dark:border-white/10 dark:bg-slate-950/60">
                       <img
                         src={qrDataUrl}
-                        alt="Companion Viewer QR"
+                        alt={isSi ? 'සහකාර නරඹන්නා QR' : 'Companion Viewer QR'}
                         className="h-20 w-20 shrink-0 rounded-lg bg-white p-1"
                       />
                       <div className="min-w-0 flex-1 space-y-1.5">
@@ -1237,12 +1237,12 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                         <button
                           type="button"
                           onClick={() =>
-                            void copyText('viewer_url', viewerJoinUrl, 'Companion Viewer link copied.')
+                            void copyText('viewer_url', viewerJoinUrl, isSi ? 'සබැඳිය පිටපත් කළා.' : 'Companion Viewer link copied.')
                           }
                           className="glass-subtle inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-700 dark:text-slate-200"
                         >
                           {copiedKey === 'viewer_url' ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                          <span>Copy Link</span>
+                          <span>{isSi ? 'සබැඳිය පිටපත්' : 'Copy Link'}</span>
                         </button>
                       </div>
                     </div>
@@ -1261,16 +1261,24 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                       }`}
                     >
                       <Shield className="h-3.5 w-3.5" />
-                      <span>{peerState?.agentArmed ? 'Disarm Agent' : 'Arm Host Agent'}</span>
+                      <span>
+                        {peerState?.agentArmed
+                          ? isSi
+                            ? 'නියෝජිතයා අක්‍රීය'
+                            : 'Disarm Agent'
+                          : isSi
+                            ? 'Host නියෝජිතයා සක්‍රීය'
+                            : 'Arm Host Agent'}
+                      </span>
                     </button>
                     <button
                       type="button"
                       onClick={handlePanicDisarm}
                       className="inline-flex items-center justify-center gap-1 rounded-xl bg-rose-600/90 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500"
-                      title="Immediately disarm host injection (Shift+Esc)"
+                      title={isSi ? 'වහාම Host ආදානය නතර කරන්න (Shift+Esc)' : 'Immediately disarm host injection (Shift+Esc)'}
                     >
                       <ShieldAlert className="h-3.5 w-3.5" />
-                      <span>Stop</span>
+                      <span>{isSi ? 'නවතන්න' : 'Stop'}</span>
                     </button>
                   </div>
 
@@ -1283,16 +1291,20 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <Terminal className="h-3.5 w-3.5 accent-text" />
-                        <span>Native Host Input Agent (Node ≥22)</span>
+                        <span>{isSi ? 'දේශීය Host ආදාන නියෝජිත (Node ≥22)' : 'Native Host Input Agent (Node ≥22)'}</span>
                       </span>
-                      <span>{showAgentSetup ? 'Hide' : 'Setup'}</span>
+                      <span>{showAgentSetup ? (isSi ? 'සඟවන්න' : 'Hide') : isSi ? 'සැකසීම' : 'Setup'}</span>
                     </button>
                     {showAgentSetup && (
                       <div className="mt-2 space-y-2 rounded-xl bg-slate-950/75 p-2.5 font-mono text-[10px] text-slate-200">
                         <div className="text-slate-300">
                           {peerState?.agentConnected
-                            ? 'Host agent is connected. Click "Arm Host Agent" above when ready to relay input.'
-                            : 'Host agent not detected yet. Download and run this script on your computer (add `--arm` to inject OS clicks/keys via xdotool/PowerShell/osascript):'}
+                            ? isSi
+                              ? 'Host නියෝජිතයා සම්බන්ධයි. ආදාන යැවීමට ඉහත "Host නියෝජිතයා සක්‍රීය" ක්ලික් කරන්න.'
+                              : 'Host agent is connected. Click "Arm Host Agent" above when ready to relay input.'
+                            : isSi
+                              ? 'Host නියෝජිතයා තවම සම්බන්ධ නැත. ඔබේ පරිගණකයේ මෙම විධානය ක්‍රියාත්මක කරන්න:'
+                              : 'Host agent not detected yet. Download and run this script on your computer (add `--arm` to inject OS clicks/keys via xdotool/PowerShell/osascript):'}
                         </div>
                         <div className="break-all rounded bg-black/50 p-2 text-emerald-300 select-all">
                           {agentCommand}
@@ -1301,12 +1313,12 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                           <button
                             type="button"
                             onClick={() =>
-                              void copyText('agent_cmd', `${agentCommand} --arm`, 'Agent command copied.')
+                              void copyText('agent_cmd', `${agentCommand} --arm`, isSi ? 'නියෝජිත විධානය පිටපත් කළා.' : 'Agent command copied.')
                             }
                             className="inline-flex items-center gap-1 rounded bg-white/10 px-2 py-1 text-[10px] font-semibold hover:bg-white/20"
                           >
                             <Copy className="h-3 w-3" />
-                            <span>Copy w/ --arm</span>
+                            <span>{isSi ? '--arm සමඟ පිටපත්' : 'Copy w/ --arm'}</span>
                           </button>
                           <a
                             href="/api/portal/agent"
@@ -1314,7 +1326,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                             className="inline-flex items-center gap-1 rounded bg-white/10 px-2 py-1 text-[10px] font-semibold hover:bg-white/20"
                           >
                             <Download className="h-3 w-3" />
-                            <span>Download .mjs</span>
+                            <span>{isSi ? '.mjs බාගන්න' : 'Download .mjs'}</span>
                           </a>
                         </div>
                       </div>
@@ -1336,7 +1348,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                     onClick={() => setEventLog([])}
                     className="text-[11px] text-slate-400 hover:text-slate-200"
                   >
-                    Clear
+                    {isSi ? 'මකන්න' : 'Clear'}
                   </button>
                 )}
               </div>
@@ -1369,7 +1381,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
         <div className="space-y-3">
           <div className="glass-panel flex flex-wrap items-end gap-2 rounded-2xl p-4">
             <label className="w-32 text-xs text-slate-600 dark:text-slate-300">
-              Room ID
+              {isSi ? 'කාමර අංකය' : 'Room ID'}
               <input
                 type="text"
                 value={viewerRoomInput}
@@ -1379,12 +1391,12 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
               />
             </label>
             <label className="min-w-[200px] flex-1 text-xs text-slate-600 dark:text-slate-300">
-              Viewer Token
+              {isSi ? 'නරඹන්නාගේ ටෝකනය' : 'Viewer Token'}
               <input
                 type="password"
                 value={viewerTokenInput}
                 onChange={(e) => setViewerTokenInput(e.target.value)}
-                placeholder="Paste viewer token or open QR link"
+                placeholder={isSi ? 'ටෝකනය අලවන්න හෝ QR සබැඳිය විවෘත කරන්න' : 'Paste viewer token or open QR link'}
                 className="mt-1 w-full rounded-lg border border-slate-300/70 bg-white/80 px-2.5 py-1.5 font-mono text-xs text-slate-900 dark:border-white/15 dark:bg-slate-950/60 dark:text-slate-100"
               />
             </label>
@@ -1394,7 +1406,17 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
               onClick={() => void handleConnectAsViewer()}
               className="accent-btn rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-50"
             >
-              {viewerConnecting ? 'Connecting...' : wsConnected ? 'Reconnect' : 'Connect Viewer'}
+              {viewerConnecting
+                ? isSi
+                  ? 'සම්බන්ධ වෙමින්...'
+                  : 'Connecting...'
+                : wsConnected
+                  ? isSi
+                    ? 'නැවත සම්බන්ධ කරන්න'
+                    : 'Reconnect'
+                  : isSi
+                    ? 'නරඹන්නා සම්බන්ධ කරන්න'
+                    : 'Connect Viewer'}
             </button>
             <button
               type="button"
@@ -1403,7 +1425,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                 captureKeyboard ? 'accent-btn' : 'glass-subtle text-slate-700 dark:text-slate-200'
               }`}
             >
-              Keys: {captureKeyboard ? 'ON' : 'OFF'}
+              {isSi ? 'යතුරු:' : 'Keys:'} {captureKeyboard ? (isSi ? 'සක්‍රීය' : 'ON') : isSi ? 'අක්‍රීය' : 'OFF'}
             </button>
           </div>
 

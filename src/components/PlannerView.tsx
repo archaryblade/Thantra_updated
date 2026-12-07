@@ -2008,7 +2008,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       />
                       <input
                         type="text"
-                        placeholder="kg / reps"
+                        placeholder={isSi ? 'kg / වාර ගණන' : 'kg / reps'}
                         value={strengthUnit}
                         onChange={(e) => setStrengthUnit(e.target.value)}
                         className="rounded-lg border border-slate-300/70 bg-white/80 px-2 py-1 text-xs text-slate-900 dark:border-white/15 dark:bg-slate-950/60 dark:text-slate-100"
@@ -4654,7 +4654,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         setPaperGot(e.target.value);
                         setPaperGateErr(null);
                       }}
-                      placeholder="e.g. 68"
+                      placeholder={isSi ? 'උදා: 68' : 'e.g. 68'}
                       className="w-full rounded-lg border border-slate-300/70 bg-white/90 px-3 py-2 font-mono text-slate-900 dark:border-white/15 dark:bg-slate-900/80 dark:text-slate-100"
                     />
                   </label>

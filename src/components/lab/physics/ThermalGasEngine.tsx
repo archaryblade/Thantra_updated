@@ -996,15 +996,21 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
                 {isSi ? '0.1 g තුලා පාඨාංක' : 'Top-Pan Balance (0.1 g)'}
               </div>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 font-mono text-[11px] tabular-nums">
-                <dt className="text-slate-500 dark:text-slate-400">m_c (cup+stirrer)</dt>
+                <dt className="text-slate-500 dark:text-slate-400">
+                  {isSi ? 'm_c (කෝප්පය+කලතනය)' : 'm_c (cup+stirrer)'}
+                </dt>
                 <dd className="text-right font-semibold text-slate-900 dark:text-white">{lfObs.mCalG.toFixed(1)} g</dd>
                 <dt className="text-slate-500 dark:text-slate-400">m_(c+w)</dt>
                 <dd className="text-right font-semibold text-slate-900 dark:text-white">{lfObs.mCalWaterG.toFixed(1)} g</dd>
                 <dt className="text-slate-500 dark:text-slate-400">m_w = m₂ − m₁</dt>
                 <dd className="text-right font-semibold text-sky-600 dark:text-sky-400">{lfObs.waterMassWeighedG.toFixed(1)} g</dd>
-                <dt className="text-slate-500 dark:text-slate-400">c_c (copper)</dt>
+                <dt className="text-slate-500 dark:text-slate-400">
+                  {isSi ? 'c_c (තඹ)' : 'c_c (copper)'}
+                </dt>
                 <dd className="text-right text-slate-700 dark:text-slate-300">390 J/(kg·K)</dd>
-                <dt className="text-slate-500 dark:text-slate-400">m_final</dt>
+                <dt className="text-slate-500 dark:text-slate-400">
+                  {isSi ? 'm_අවසන්' : 'm_final'}
+                </dt>
                 <dd className="text-right font-semibold text-slate-900 dark:text-white">
                   {lfMixed ? `${lfObs.mFinalG.toFixed(1)} g` : '—'}
                 </dd>
@@ -1040,6 +1046,17 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
                 leastCount={0.2}
                 parallaxLevel={parallaxLevel}
                 onParallaxChange={setParallaxLevel}
+                stepUnit={0.5}
+                onNudgeStep={
+                  loupeStage === 'theta1'
+                    ? (delta) => {
+                        setLfTheta1((v) => clamp(Number((v + delta).toFixed(1)), 26, 40));
+                        setLfMixed(false);
+                        setMeltProgress(0);
+                        onSetInteraction?.('interacted', true);
+                      }
+                    : undefined
+                }
               />
             </div>
           </div>
@@ -1065,7 +1082,7 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
                   setStudentLfInput(e.target.value);
                   setStudentLfStatus('idle');
                 }}
-                placeholder="e.g. 334.0"
+                placeholder={isSi ? 'උදා: 334.0' : 'e.g. 334.0'}
                 className="w-28 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 tabular-nums focus:border-[var(--accent-primary)] focus:outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
               />
               <span className="font-mono text-xs text-slate-500 dark:text-slate-400">kJ/kg</span>
@@ -1088,30 +1105,36 @@ export const ThermalGasEngine: React.FC<SimEngineProps> = ({
                 {t('lab.recordReading')}
               </LabButton>
             </div>
-            {studentLfStatus === 'ok' && (
-              <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {isSi
-                  ? `ඔබේ මිනුම් අනුව L_f ≈ ${lfObs.studentExpectedLfKjKg} kJ/kg නිවැරදියි!`
-                  : `Consistent with your measured observations (${lfObs.studentExpectedLfKjKg} kJ/kg)!`}
-              </p>
-            )}
-            {studentLfStatus === 'forgot_cc' && (
-              <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                <ShieldAlert className="h-3.5 w-3.5" />
-                {isSi
-                  ? 'තඹ කැලරිමීටරයේ තාප ධාරිතාව (m_c c_c) අමතක වී ඇති බව පෙනේ!'
-                  : 'Looks like you omitted the copper calorimeter heat capacity m_c c_c!'}
-              </p>
-            )}
-            {studentLfStatus === 'mismatch' && (
-              <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                <ShieldAlert className="h-3.5 w-3.5" />
-                {isSi
-                  ? 'c_w = 4.186 kJ/(kg·K) හා කිලෝග්‍රෑම් ඒකක භාවිතයෙන් නැවත පරීක්ෂා කරන්න.'
-                  : 'Re-check units (convert g to kg, use c_w = 4.186 and c_c = 0.390 kJ/(kg·K)).'}
-              </p>
-            )}
+            <div className="mt-2 flex min-h-[24px] items-center text-[11px]">
+              {studentLfStatus === 'ok' ? (
+                <p className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  {isSi
+                    ? `ඔබේ මිනුම් අනුව L_f ≈ ${lfObs.studentExpectedLfKjKg} kJ/kg නිවැරදියි!`
+                    : `Consistent with your measured observations (${lfObs.studentExpectedLfKjKg} kJ/kg)!`}
+                </p>
+              ) : studentLfStatus === 'forgot_cc' ? (
+                <p className="inline-flex items-center gap-1.5 font-medium text-amber-600 dark:text-amber-400">
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                  {isSi
+                    ? 'තඹ කැලරිමීටරයේ තාප ධාරිතාව (m_c c_c) අමතක වී ඇති බව පෙනේ!'
+                    : 'Looks like you omitted the copper calorimeter heat capacity m_c c_c!'}
+                </p>
+              ) : studentLfStatus === 'mismatch' ? (
+                <p className="inline-flex items-center gap-1.5 font-medium text-amber-600 dark:text-amber-400">
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                  {isSi
+                    ? 'c_w = 4.186 kJ/(kg·K) හා කිලෝග්‍රෑම් ඒකක භාවිතයෙන් නැවත පරීක්ෂා කරන්න.'
+                    : 'Re-check units (convert g to kg, use c_w = 4.186 and c_c = 0.390 kJ/(kg·K)).'}
+                </p>
+              ) : (
+                <p className="text-slate-400 dark:text-slate-500">
+                  {isSi
+                    ? 'ඉහත සූත්‍රය භාවිතයෙන් L_f ගණනය කර ඇතුළත් කරන්න'
+                    : 'Calculate L_f from your readings above and verify'}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       ) : (

@@ -82,29 +82,66 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
     Na2CO3: { ph: 11.4, nature: 'Strongly Basic (CO₃²⁻)', natureSi: 'තද භාෂ්මික (CO₃²⁻)', color: '#6d28d9' },
   };
 
+  const stressLabelSi: Record<typeof fescnStress, string> = {
+    Control: 'පාලන',
+    '+FeCl3': '+FeCl₃',
+    '+KSCN': '+KSCN',
+    '+Na2HPO4': '+Na₂HPO₄',
+    '+NaOH': '+NaOH',
+    Warm: 'රත් කිරීම',
+  };
+
   const handleCapture = () => {
     if (mode === 'mg_hcl_rate' || mode === 'sulfur_clock' || mode === 'iodine_clock') {
       const tObs = elapsedS > 0 ? Number(elapsedS.toFixed(1)) : targetTimeS;
       const invT = mode === 'mg_hcl_rate' ? Number((1 / Math.max(0.1, tObs)).toFixed(4)) : Number((1000 / Math.max(0.1, tObs)).toFixed(2));
       onCaptureRow({ conc: concVal, t: tObs, invT });
     } else if (mode === 'le_chatelier_fescn') {
-      const shiftMap: Record<typeof fescnStress, [string, string]> = {
-        Control: ['At equilibrium', 'Amber-orange'],
-        '+FeCl3': ['Shifts forward (→)', 'Deep blood-red'],
-        '+KSCN': ['Shifts forward (→)', 'Deep blood-red'],
-        '+Na2HPO4': ['Shifts backward (←)', 'Almost colourless (Fe³⁺ masked)'],
-        '+NaOH': ['Shifts backward (←)', 'Red-brown Fe(OH)₃ ppt formed'],
-        Warm: ['Shifts backward (←, ΔH < 0)', 'Lighter yellow-orange'],
-      };
-      onCaptureRow({ perturbation: fescnStress, shift: shiftMap[fescnStress][0], colour: shiftMap[fescnStress][1] });
+      const shiftMap: Record<typeof fescnStress, [string, string]> = isSi
+        ? {
+            Control: ['සමතුලිතතාවයේ ඇත', 'ඇම්බර්-තැඹිලි'],
+            '+FeCl3': ['ඉදිරියට විස්ථාපනය වේ (→)', 'තද ලේ-රතු පැහැය'],
+            '+KSCN': ['ඉදිරියට විස්ථාපනය වේ (→)', 'තද ලේ-රතු පැහැය'],
+            '+Na2HPO4': ['පසුපසට විස්ථාපනය වේ (←)', 'පාහේ අවර්ණයි (Fe³⁺ ආවරණය විය)'],
+            '+NaOH': ['පසුපසට විස්ථාපනය වේ (←)', 'රතු-දුඹුරු Fe(OH)₃ අවක්ෂේපය සෑදේ'],
+            Warm: ['පසුපසට විස්ථාපනය වේ (←, ΔH < 0)', 'ලා කහ-තැඹිලි පැහැය'],
+          }
+        : {
+            Control: ['At equilibrium', 'Amber-orange'],
+            '+FeCl3': ['Shifts forward (→)', 'Deep blood-red'],
+            '+KSCN': ['Shifts forward (→)', 'Deep blood-red'],
+            '+Na2HPO4': ['Shifts backward (←)', 'Almost colourless (Fe³⁺ masked)'],
+            '+NaOH': ['Shifts backward (←)', 'Red-brown Fe(OH)₃ ppt formed'],
+            Warm: ['Shifts backward (←, ΔH < 0)', 'Lighter yellow-orange'],
+          };
+      onCaptureRow({
+        perturbation: isSi ? stressLabelSi[fescnStress] : fescnStress,
+        shift: shiftMap[fescnStress][0],
+        colour: shiftMap[fescnStress][1],
+      });
     } else if (mode === 'le_chatelier_no2') {
       onCaptureRow({
         temp: no2TempC,
         system: 'NO₂ / N₂O₄',
-        colour: no2TempC < 15 ? 'Pale straw-yellow (N₂O₄ favoured)' : no2TempC > 45 ? 'Deep reddish-brown (NO₂ favoured)' : 'Medium amber-brown',
+        colour:
+          no2TempC < 15
+            ? isSi
+              ? 'ලා පිදුරු-කහ (N₂O₄ වාසිදායකයි)'
+              : 'Pale straw-yellow (N₂O₄ favoured)'
+            : no2TempC > 45
+              ? isSi
+                ? 'තද රතු-දුඹුරු (NO₂ වාසිදායකයි)'
+                : 'Deep reddish-brown (NO₂ favoured)'
+              : isSi
+                ? 'මධ්‍යම ඇම්බර්-දුඹුරු'
+                : 'Medium amber-brown',
       });
     } else {
-      onCaptureRow({ salt: saltName, pH: saltMap[saltName].ph, nature: saltMap[saltName].nature });
+      onCaptureRow({
+        salt: saltName,
+        pH: saltMap[saltName].ph,
+        nature: isSi ? saltMap[saltName].natureSi : saltMap[saltName].nature,
+      });
     }
   };
 
@@ -175,9 +212,9 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
   const readoutText = isKinetic
     ? `${isSi ? 'ගත වූ කාලය' : 'Elapsed'} = ${elapsedS.toFixed(1)} s / ${isSi ? 'අන්තය' : 'End'} = ${targetTimeS} s`
     : mode === 'le_chatelier_fescn'
-      ? `Fe³⁺ + SCN⁻ ⇌ [Fe(SCN)]²⁺ · ${fescnStress}`
+      ? `Fe³⁺ + SCN⁻ ⇌ [Fe(SCN)]²⁺ · ${isSi ? stressLabelSi[fescnStress] : fescnStress}`
       : mode === 'le_chatelier_no2'
-        ? `2NO₂ ⇌ N₂O₄ · Bath = ${no2TempC} °C`
+        ? `2NO₂ ⇌ N₂O₄ · ${isSi ? 'තාපකය' : 'Bath'} = ${no2TempC} °C`
         : `${saltName}(aq) · pH = ${saltMap[saltName].ph.toFixed(1)} · ${isSi ? saltMap[saltName].natureSi : saltMap[saltName].nature}`;
 
   return (
@@ -408,7 +445,7 @@ export const KineticsEquilibriumEngine: React.FC<SimEngineProps> = ({
                 setFescnStress(s);
               }}
             >
-              {s}
+              {isSi ? stressLabelSi[s] : s}
             </LabChip>
           ))}
         </div>

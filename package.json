@@ -124,6 +124,7 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
+    "@lucide/lab": "^0.22.0",
     "@mediapipe/tasks-vision": "^1.2.3",
     "@tailwindcss/vite": "^4.3.3",
     "@types/katex": "^0.16.8",

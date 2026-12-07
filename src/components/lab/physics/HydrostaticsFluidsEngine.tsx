@@ -40,6 +40,20 @@ export const HydrostaticsFluidsEngine: React.FC<SimEngineProps> = ({
   const [jaegerH1, setJaegerH1] = useState(2);
   const [rdOverride, setRdOverride] = useState<number>(Number(practical.simParams.rd || 0.92));
   const [liquidLabel, setLiquidLabel] = useState<string>(String(practical.simParams.liquidName || 'Coconut Oil'));
+  const liquidDisplay = useMemo(() => {
+    if (!isSi) return liquidLabel;
+    const map: Record<string, string> = {
+      'Coconut Oil': 'පොල්තෙල්',
+      Paraffin: 'භූමිතෙල්',
+      'Brine (Miscible!)': 'ලුණු ද්‍රාවණය (මිශ්‍ර!)',
+      'CuSO₄': 'CuSO₄ ද්‍රාවණය',
+      'CuSO4 Solution': 'CuSO₄ ද්‍රාවණය',
+      'NaCl Brine': 'NaCl ද්‍රාවණය',
+      Ethanol: 'එතනෝල්',
+      Water: 'ජලය',
+    };
+    return map[liquidLabel] || liquidLabel;
+  }, [isSi, liquidLabel]);
   const [tensionOverride, setTensionOverride] = useState<number>(Number(practical.simParams.tensionMnm || 72));
   const [etaOverride, setEtaOverride] = useState<number>(Number(practical.simParams.etaMpas || 0.89));
 
@@ -386,9 +400,9 @@ export const HydrostaticsFluidsEngine: React.FC<SimEngineProps> = ({
 
   const readoutText =
     mode === 'utube' || mode === 'hares'
-      ? `h_l = ${hlCm.toFixed(1)} cm · h_w = ${out.hwCm} cm · ${liquidLabel}`
+      ? `h_l = ${hlCm.toFixed(1)} cm · h_w = ${out.hwCm} cm · ${liquidDisplay}`
       : mode === 'weighted_tube'
-        ? `m = ${tubeLoadG} g · l = ${out.lCm} cm · RD = ${rd}`
+        ? `m = ${tubeLoadG} g · l = ${out.lCm} cm · ${isSi ? 'සා.ඝ.' : 'RD'} = ${rd}`
         : mode === 'quill'
           ? `h = ${quillHcm} cm · l = ${out.l} cm · 1/l = ${out.invL}`
           : mode === 'poiseuille'
@@ -580,7 +594,7 @@ export const HydrostaticsFluidsEngine: React.FC<SimEngineProps> = ({
               <rect x="305" y="156" width="70" height="52" rx="4" fill="#0f172a" stroke="#94a3b8" strokeWidth="1.6" />
               <rect x="307" y={beakerSurfaceY} width="66" height="34" fill="#2563eb" fillOpacity="0.58" />
               <text x="340" y="200" textAnchor="middle" fill="#93c5fd" fontSize="9.5" fontFamily="monospace">
-                {liquidLabel}
+                {liquidDisplay}
               </text>
 
               {/* Inverted Glass U-Tube Frame */}

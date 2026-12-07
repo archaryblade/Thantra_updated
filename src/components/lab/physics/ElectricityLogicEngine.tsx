@@ -226,7 +226,7 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
       const l1Obs = lockedL1 ?? (cellSel.startsWith('E1') ? Number(jockeyCm.toFixed(1)) : Number(((e1V / driverV) * 100).toFixed(1)));
       const l2Obs = lockedL2 ?? (cellSel.startsWith('E2') ? Number(jockeyCm.toFixed(1)) : Number(((e2V / driverV) * 100).toFixed(1)));
       onCaptureRow({
-        cell: 'Leclanche / Daniell',
+        cell: isSi ? 'ලෙක්ලාන්ෂේ / ඩැනියෙල්' : 'Leclanche / Daniell',
         l1: l1Obs,
         l2: l2Obs,
         ratio: Number((l1Obs / Math.max(0.1, l2Obs)).toFixed(2)),
@@ -395,7 +395,7 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
     mode === 'emf_cell'
       ? `I = ${rheoCurrentA.toFixed(2)} A · V = ${res.termV} V`
       : mode === 'metre_bridge' || mode === 'potentiometer_emf' || mode === 'potentiometer_r'
-        ? `l = ${jockeyCm.toFixed(1)} cm · Galv = ${isNull ? (isSi ? 'ශූන්‍ය (0.00)' : 'NULL (0.00)') : `${res.galvMa} mA`}`
+        ? `l = ${jockeyCm.toFixed(1)} cm · ${isSi ? 'ගැල්ව.' : 'Galv'} = ${isNull ? (isSi ? 'ශූන්‍ය (0.00)' : 'NULL (0.00)') : `${res.galvMa} mA`}`
         : mode === 'diode'
           ? `V_f = ${diodeV.toFixed(2)} V · I_f = ${res.iMa} mA`
           : mode === 'transistor'
@@ -644,7 +644,7 @@ export const ElectricityLogicEngine: React.FC<SimEngineProps> = ({
                     setCellSel(c);
                   }}
                 >
-                  {c}
+                  {isSi ? (c.startsWith('E1') ? 'E1 (ලෙක්ලාන්ෂේ)' : 'E2 (ඩැනියෙල්)') : c}
                 </LabChip>
               ))}
             </div>

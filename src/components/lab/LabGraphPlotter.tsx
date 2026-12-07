@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { evaluate } from 'mathjs';
 import type { LabPractical } from '../../lib/labTypes.ts';
+import { getLocalizedPractical } from '../../lib/labCatalogSi.ts';
 import { useI18n } from '../../hooks/useI18n.ts';
 
 interface LabGraphPlotterProps {
@@ -38,7 +39,8 @@ export const LabGraphPlotter: React.FC<LabGraphPlotterProps> = ({ practical, row
   const isSi = lang === 'si';
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  const cfg = practical.graphConfig;
+  const locPractical = useMemo(() => getLocalizedPractical(practical, lang), [practical, lang]);
+  const cfg = locPractical.graphConfig;
 
   const analysis = useMemo(() => {
     if (!cfg) return null;
@@ -125,8 +127,8 @@ export const LabGraphPlotter: React.FC<LabGraphPlotterProps> = ({ practical, row
 
   // Summary fallback for practicals without a graphConfig or with a direct measured standardValue
   const directMean = useMemo(() => {
-    if (!practical.standardValue) return null;
-    const lastCol = practical.tableColumns[practical.tableColumns.length - 1];
+    if (!locPractical.standardValue) return null;
+    const lastCol = locPractical.tableColumns[locPractical.tableColumns.length - 1];
     if (!lastCol) return null;
     const vals = rows
       .map((r) => toNum(r[lastCol.key]))
@@ -135,13 +137,13 @@ export const LabGraphPlotter: React.FC<LabGraphPlotterProps> = ({ practical, row
     const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
     return {
       colLabel: lastCol.label,
-      unit: lastCol.unit || practical.standardValue.unit,
+      unit: lastCol.unit || locPractical.standardValue.unit,
       mean: avg,
       count: vals.length,
     };
-  }, [practical.standardValue, practical.tableColumns, rows]);
+  }, [locPractical.standardValue, locPractical.tableColumns, rows]);
 
-  const stdRef = cfg?.deriveFromRegression?.standardValue ?? practical.standardValue?.value;
+  const stdRef = cfg?.deriveFromRegression?.standardValue ?? locPractical.standardValue?.value;
   const measuredVal = analysis?.derived ?? directMean?.mean ?? null;
   const pctError =
     stdRef !== undefined && stdRef !== 0 && measuredVal !== null
@@ -506,7 +508,7 @@ export const LabGraphPlotter: React.FC<LabGraphPlotterProps> = ({ practical, row
       ) : null}
 
       {/* Derived Quantity & Standard Reference Verification */}
-      {(cfg?.deriveFromRegression || practical.standardValue) && (
+      {(cfg?.deriveFromRegression || locPractical.standardValue) && (
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
           <div className="glass-subtle rounded-lg px-3 py-2">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -514,7 +516,7 @@ export const LabGraphPlotter: React.FC<LabGraphPlotterProps> = ({ practical, row
             </div>
             <div className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-white">
               {measuredVal !== null
-                ? `${formatNum(measuredVal, 3)} ${cfg?.deriveFromRegression?.unit || practical.standardValue?.unit || ''}`
+                ? `${formatNum(measuredVal, 3)} ${cfg?.deriveFromRegression?.unit || locPractical.standardValue?.unit || ''}`
                 : '—'}
             </div>
             {cfg?.deriveFromRegression?.formulaDesc && (
@@ -530,12 +532,12 @@ export const LabGraphPlotter: React.FC<LabGraphPlotterProps> = ({ practical, row
             </div>
             <div className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-white">
               {stdRef !== undefined
-                ? `${formatNum(stdRef, 3)} ${cfg?.deriveFromRegression?.unit || practical.standardValue?.unit || ''}`
+                ? `${formatNum(stdRef, 3)} ${cfg?.deriveFromRegression?.unit || locPractical.standardValue?.unit || ''}`
                 : '—'}
             </div>
-            {practical.standardValue?.label && (
+            {locPractical.standardValue?.label && (
               <div className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
-                {practical.standardValue.label}
+                {locPractical.standardValue.label}
               </div>
             )}
           </div>
