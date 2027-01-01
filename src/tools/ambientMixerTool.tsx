@@ -963,14 +963,14 @@ const AmbientMixerPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
                   )}
                   <span>
                     {isSi
-                      ? 'ප්‍රලෝභන බැඳීම (Reward Audio / YouTube අගුල)'
-                      : 'Temptation Bundling (Reward Audio Gate)'}
+                      ? 'අවධානය සඳහා ශ්‍රව්‍ය අගුල'
+                      : 'Focus Audio Lock'}
                   </span>
                 </h3>
                 <p className="muted-xs mt-0.5">
                   {isSi
-                    ? 'YouTube හෝ reward ශ්‍රව්‍ය වාදනය සක්‍රීය ප්‍රශ්න පත්‍ර හෝ ශරීර පුහුණු ව්‍යායාම ටයිමරයකට පමණක් සීමා කරන්න.'
-                    : 'Lock reward YouTube audio so it only plays while a Past Paper or Strength Training / Workout timer is actively running.'}
+                    ? 'YouTube ශ්‍රව්‍ය වාදනය ප්‍රශ්න පත්‍ර හෝ ව්‍යායාම ටයිමරයක් ක්‍රියාත්මක වන විට පමණක් විවෘත කරන්න.'
+                    : 'Only allow reward YouTube audio while a Past Paper or Workout timer is running.'}
                 </p>
               </div>
               <button

@@ -581,7 +581,7 @@ export const SetupStepTrack: React.FC<SetupStepTrackProps> = ({
                     </label>
                     <div className="field-label">
                       <div className="mb-1">
-                        {isSi ? 'අවම නින්ද සීමාව' : 'Min Sleep Floor'}
+                        {isSi ? 'අවම නින්ද' : 'Minimum Sleep'}
                       </div>
                       <AppSelect
                         value={String(minSleepVal)}
@@ -591,7 +591,7 @@ export const SetupStepTrack: React.FC<SetupStepTrackProps> = ({
                             minSleepHours: Number(val),
                           }))
                         }
-                        ariaLabel={isSi ? 'අවම නින්ද සීමාව' : 'Min Sleep Floor'}
+                        ariaLabel={isSi ? 'අවම නින්ද' : 'Minimum Sleep'}
                         className="w-full font-mono"
                         options={sleepFloorOptions.map((h) => ({
                           value: String(h),

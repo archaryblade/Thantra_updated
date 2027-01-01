@@ -382,7 +382,7 @@ export const SettingsThemesPaletteSection: React.FC<SettingsThemesPaletteSection
               },
               {
                 id: 'bento_telemetry',
-                label: isSi ? 'බෙන්ටෝ ටෙලිමෙට්‍රි' : 'Telemetry Bento',
+                label: isSi ? 'ඩෑෂ්බෝඩ් බෙන්ටෝ' : 'Dashboard Bento',
                 sub: isSi ? '#0b0c0e · කොටස් මීටර' : '#0b0c0e · Segmented meters',
                 patch: {
                   interfaceStyle: 'bento_telemetry' as InterfaceStyleId,

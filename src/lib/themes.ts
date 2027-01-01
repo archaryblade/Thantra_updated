@@ -492,7 +492,7 @@ export const INTERFACE_STYLES: InterfaceStyleMeta[] = [
   },
   {
     id: 'bento_telemetry',
-    name: 'Telemetry Bento',
+    name: 'Dashboard Bento',
     description: 'Pill top bar + slim left icon rail, 12-col #0b0c0e bento grid, segmented tick meters.',
   },
   {
@@ -1662,7 +1662,7 @@ const INTERFACE_STYLE_SI: Record<InterfaceStyleId, { name: string; description: 
     description: 'තනි ඉහළ අයිකන තීරුව, තීරු 3ක දෛනික පත්‍රය සහ පැය × මිනිත්තු 10 කාල ජාලය.',
   },
   bento_telemetry: {
-    name: 'බෙන්ටෝ ටෙලිමෙට්‍රි (Telemetry Bento)',
+    name: 'ඩෑෂ්බෝඩ් බෙන්ටෝ (Dashboard Bento)',
     description: 'ඉහළ පෙති තීරුව + වම් අයිකන තීරුව, තීරු 12ක #0b0c0e බෙන්ටෝ ජාලය සහ කොටස් ප්‍රගති තීරු.',
   },
   swiss_editorial: {

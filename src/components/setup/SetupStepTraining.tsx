@@ -421,7 +421,7 @@ export const SetupStepTraining: React.FC<SetupStepTrainingProps> = ({
             </span>
           </div>
           <div className="flex justify-between gap-2">
-            <span className="text-slate-500 dark:text-slate-400">{isSi ? 'ශරීර පුහුණුව:' : 'Body Training:'}</span>
+            <span className="text-slate-500 dark:text-slate-400">{isSi ? 'ව්‍යායාම:' : 'Exercise:'}</span>
             <span className="font-medium text-slate-800 dark:text-slate-200">
               {blueprint.bodyTraining.style === 'none'
                 ? isSi ? 'විවේකය / නැත' : 'Rest / None'

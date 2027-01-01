@@ -59,10 +59,10 @@ export interface TrainingPresetMeta {
 export const TRAINING_PRESETS: Record<BodyTrainingStyle, TrainingPresetMeta> = {
   vtaper_calisthenics: {
     style: 'vtaper_calisthenics',
-    label: 'Calisthenics & Strength',
-    shortLabel: 'Training',
-    desc: 'Pull-ups, pike push-ups, rows & core progression',
-    defaultTitle: 'Calisthenics & Strength Session',
+    label: 'Bodyweight & Strength',
+    shortLabel: 'Workout',
+    desc: 'Pull-ups, push-ups, rows & core strength',
+    defaultTitle: 'Bodyweight & Strength Session',
     defaultDurationMin: 45,
     defaultStartMin: 1020, // 5:00 PM
     defaultDays: [1, 3, 5, 6],
@@ -136,7 +136,7 @@ export const TRAINING_PRESETS: Record<BodyTrainingStyle, TrainingPresetMeta> = {
   },
   custom: {
     style: 'custom',
-    label: 'Custom Body Training',
+    label: 'Custom Exercise',
     shortLabel: 'Training',
     desc: 'Build your own custom training split & exercises',
     defaultTitle: 'Custom Training Session',
@@ -317,7 +317,7 @@ export function getTrainingCategoryForStyle(style: BodyTrainingStyle): CategoryI
 }
 
 const TRAINING_SHORT_SI: Record<BodyTrainingStyle, string> = {
-  vtaper_calisthenics: 'ශරීර පුහුණුව',
+  vtaper_calisthenics: 'ව්‍යායාම',
   gym_weights: 'බර ඉසිලීම',
   cardio_run: 'හෘද ව්‍යායාම',
   sports_martial: 'ක්‍රීඩා',
@@ -328,7 +328,7 @@ const TRAINING_SHORT_SI: Record<BodyTrainingStyle, string> = {
 
 export function getTrainingShortLabel(db?: WorklogDB, lang: 'en' | 'si' = 'en'): string {
   const bt = db?.routineBlueprint?.bodyTraining;
-  if (!bt) return lang === 'si' ? 'ශරීර පුහුණුව' : 'Body Training';
+  if (!bt) return lang === 'si' ? 'ව්‍යායාම' : 'Exercise';
   if (!bt.enabled || bt.style === 'none') return lang === 'si' ? 'ව්‍යායාම' : 'Fitness';
   if (bt.style === 'custom' && bt.title.trim()) {
     return bt.title.trim().split(/\s+/).slice(0, 2).join(' ');
@@ -1412,11 +1412,11 @@ export function computeRunwayPlan(
 
   const firstActive = phases.find((p) => p.days > 0)?.id || 'taper';
   const summaryEn = triageHighYield
-    ? `${daysLeft}d left · Triage mode: Learn skipped, focus on high-yield Practice (${dayMap.practice}d), Exam Simulation (${dayMap.simulation}d), Taper (${dayMap.taper}d).`
-    : `${daysLeft}d runway · Learn ${dayMap.learn}d · Practice ${dayMap.practice}d · Exam Sim ${dayMap.simulation}d · Taper ${dayMap.taper}d.`;
+    ? `${daysLeft}d left · Short-time plan: Practice (${dayMap.practice}d), Mock Exams (${dayMap.simulation}d), Final Review (${dayMap.taper}d).`
+    : `${daysLeft}d plan · Learn ${dayMap.learn}d · Practice ${dayMap.practice}d · Mock Exams ${dayMap.simulation}d · Final Review ${dayMap.taper}d.`;
   const summarySi = triageHighYield
-    ? `දින ${daysLeft} ක් ඉතිරියි · ප්‍රමුඛතා මාදිලිය: ඉහළ ලකුණු පුහුණුව (${dayMap.practice}දි), විභාග අනුකරණ (${dayMap.simulation}දි), ලිහිල් කිරීම (${dayMap.taper}දි).`
-    : `දින ${daysLeft} ක සැලැස්ම · ඉගෙනුම ${dayMap.learn}දි · පුහුණුව ${dayMap.practice}දි · අනුකරණ ${dayMap.simulation}දි · ලිහිල් ${dayMap.taper}දි.`;
+    ? `දින ${daysLeft} ක් ඉතිරියි · කෙටි කාල සැලැස්ම: පුහුණුව (${dayMap.practice}දි), පෙරහුරු විභාග (${dayMap.simulation}දි), අවසන් සමාලෝචනය (${dayMap.taper}දි).`
+    : `දින ${daysLeft} ක සැලැස්ම · ඉගෙනුම ${dayMap.learn}දි · පුහුණුව ${dayMap.practice}දි · පෙරහුරු ${dayMap.simulation}දි · සමාලෝචන ${dayMap.taper}දි.`;
 
   return {
     daysLeft,
@@ -1949,8 +1949,8 @@ export function rankTopicsByMarksPerHour(
             if (topForSubj) {
               topForSubj.score = Number((topForSubj.score + 30).toFixed(2));
               topForSubj.subjectFloorBoostApplied = true;
-              topForSubj.whyEn = `7d balance floor (<20%) · ${topForSubj.whyEn}`;
-              topForSubj.whySi = `දින 7 විෂය සමබරතා ආරක්ෂාව (<20%) · ${topForSubj.whySi}`;
+              topForSubj.whyEn = `Needs attention (<20% this week) · ${topForSubj.whyEn}`;
+              topForSubj.whySi = `මේ සතියේ අඩු අවධානය (<20%) · ${topForSubj.whySi}`;
             }
           }
         }
@@ -2073,7 +2073,7 @@ export function evaluateCoachFeasibility(
       action: 'move_deadline',
       labelEn: `Move target date to ${suggestedDate}`,
       labelSi: `ඉලක්ක දිනය ${suggestedDate} දක්වා ගෙන යන්න`,
-      detailEn: `Adds ${neededDaysAtCurrentPace - daysLeft}d so daily load stays under your ${Number((minSleepMin / 60).toFixed(1))}h sleep floor.`,
+      detailEn: `Adds ${neededDaysAtCurrentPace - daysLeft}d so daily load stays under your ${Number((minSleepMin / 60).toFixed(1))}h minimum sleep.`,
       detailSi: `නින්ද පැය ${Number((minSleepMin / 60).toFixed(1))} ආරක්ෂා කරමින් දින ${neededDaysAtCurrentPace - daysLeft} ක් එක් කරයි.`,
       suggestedDate,
     });
@@ -2091,8 +2091,8 @@ export function evaluateCoachFeasibility(
         action: 'add_hours_within_sleep',
         labelEn: `Add +${extraDailyMin}m/day inside sleep cap`,
         labelSi: `නින්ද සීමාව තුළ දිනකට +${extraDailyMin}මි එක් කරන්න`,
-        detailEn: 'Uses spare daytime gaps without crossing your sleep cutoff.',
-        detailSi: 'නින්ද සීමාව නොඉක්මවා දිවා ඉඩ භාවිතා කරයි.',
+        detailEn: 'Uses spare daytime gaps without crossing your bedtime.',
+        detailSi: 'නින්ද වේලාව නොඉක්මවා දිවා ඉඩ භාවිතා කරයි.',
         extraDailyMin,
       });
     }
@@ -2100,10 +2100,10 @@ export function evaluateCoachFeasibility(
 
   const summaryEn =
     status === 'on_track'
-      ? `On track: ${hoursNeeded}h needed vs ${hoursAvailable}h available before sleep limits (${daysLeft}d left).`
+      ? `On track: ${hoursNeeded}h needed vs ${hoursAvailable}h available before bedtime (${daysLeft}d left).`
       : status === 'at_risk'
-        ? `At risk: ${hoursNeeded}h needed for ${hoursAvailable}h available (${daysLeft}d left, ${Math.round(loadRatio * 100)}% load).`
-        : `Unrealistic before sleep floor: ${hoursNeeded}h needed, only ${hoursAvailable}h available in ${daysLeft}d.`;
+        ? `Tight schedule: ${hoursNeeded}h needed for ${hoursAvailable}h available (${daysLeft}d left, ${Math.round(loadRatio * 100)}% load).`
+        : `Overloaded: ${hoursNeeded}h needed, only ${hoursAvailable}h available in ${daysLeft}d while keeping your minimum sleep.`;
 
   const summarySi =
     status === 'on_track'

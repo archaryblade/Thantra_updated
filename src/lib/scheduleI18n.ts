@@ -268,6 +268,9 @@ const EXERCISE_NAME_SI: Record<string, string> = {
   'Calisthenics: vertical push (shoulders)': 'ශරීර බර පුහුණුව: සිරස් තල්ලු කිරීම (උරහිස්)',
   'Calisthenics: horizontal push (chest & triceps)': 'ශරීර බර පුහුණුව: තිරස් තල්ලු කිරීම (පපුව හා බාහු)',
   'Calisthenics: horizontal pull (back)': 'ශරීර බර පුහුණුව: තිරස් ඇදීම (පිටුපස)',
+  'Bodyweight: vertical push (shoulders)': 'ශරීර බර ව්‍යායාම: සිරස් තල්ලු කිරීම (උරහිස්)',
+  'Bodyweight: horizontal push (chest & triceps)': 'ශරීර බර ව්‍යායාම: තිරස් තල්ලු කිරීම (පපුව හා බාහු)',
+  'Bodyweight: horizontal pull (back)': 'ශරීර බර ව්‍යායාම: තිරස් ඇදීම (පිටුපස)',
   'Core control (static holds & slow reps)': 'උදර මධ්‍ය පාලනය (ස්ථිති රඳවා තැබීම් හා සෙමින් වාර)',
   'Wide / Neutral Pull-Ups': 'පුළුල් / මධ්‍යස්ථ පුල්-අප්ස්',
   'Pike Push-Ups / Dips': 'පයික් පුෂ්-අප්ස් / ඩිප්ස්',
@@ -342,8 +345,8 @@ export function translateTrainingStage(
   if (!stage) {
     return {
       stage: 1,
-      label: lang === 'si' ? 'ශරීර පුහුණුව' : 'Body Training',
-      short: lang === 'si' ? 'ව්‍යායාම සැසිය' : 'Training Session',
+      label: lang === 'si' ? 'ව්‍යායාම' : 'Exercise',
+      short: lang === 'si' ? 'ව්‍යායාම සැසිය' : 'Workout',
       exercises: [],
     };
   }
@@ -424,7 +427,8 @@ const HOBBY_SI: Record<string, string> = {
 const SIMPLE_BLOCK_SI: Record<string, string> = {
   'wake up & morning exercise (30 min)': 'අවදි වීම සහ උදෑසන ව්‍යායාම (මිනිත්තු 30)',
   'morning cardio & mobility (30 min)': 'උදෑසන හෘද ව්‍යායාම සහ නම්‍යශීලී පුහුණුව (මිනිත්තු 30)',
-  'calisthenics & strength session': 'ශරීර බර සහ ශක්ති පුහුණු සැසිය',
+  'calisthenics & strength session': 'ශරීර බර සහ ශක්ති ව්‍යායාම සැසිය',
+  'bodyweight & strength session': 'ශරීර බර සහ ශක්ති ව්‍යායාම සැසිය',
   'gym strength & hypertrophy': 'ශරීර සුවතා මධ්‍යස්ථාන ශක්ති පුහුණුව',
   'cardio / endurance run': 'දිවීමේ හා විඳදරාගැනීමේ පුහුණුව',
   'sports / skill training': 'ක්‍රීඩා හා කුසලතා පුහුණුව',
@@ -508,14 +512,14 @@ export function translateBlockTitle(
     return `සක්‍රීය විවේකය (මිනිත්තු ${brkMatch[1]})`;
   }
 
-  // Calisthenics Stage N: ...
-  const calStageMatch = trimmed.match(/^Calisthenics Stage (\d+):\s*(.+)$/i);
+  // Workout / Calisthenics Stage N: ...
+  const calStageMatch = trimmed.match(/^(?:Calisthenics|Workout) Stage (\d+):\s*(.+)$/i);
   if (calStageMatch) {
     const stNum = Number(calStageMatch[1]);
     const stMeta = STAGE_LABEL_SI[stNum];
     return stMeta
-      ? `ශරීර බර පුහුණුව · අදියර ${stNum}: ${stMeta.short}`
-      : `ශරීර බර පුහුණුව · අදියර ${stNum}`;
+      ? `ව්‍යායාම · අදියර ${stNum}: ${stMeta.short}`
+      : `ව්‍යායාම · අදියර ${stNum}`;
   }
 
   // Rapid Theory Sweep: <Unit>

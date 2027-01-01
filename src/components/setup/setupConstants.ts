@@ -117,9 +117,9 @@ export const SLEEP_OPTION_MINS = [1320, 1350, 1380, 1440, 1500, 1560, 1620, 1680
 
 export const TRAINING_SI_MAP: Record<BodyTrainingStyle, { label: string; shortLabel: string; desc: string }> = {
   vtaper_calisthenics: {
-    label: 'කැලිස්තෙනික්ස් හා ශරීර හැඩගැන්වීම',
-    shortLabel: 'ශරීර පුහුණුව',
-    desc: 'ආකර්ෂණ, තල්ලු කිරීම්, පේළි හා මූලික ශක්ති ප්‍රගතිය',
+    label: 'ශරීර බර සහ ශක්ති ව්‍යායාම',
+    shortLabel: 'ව්‍යායාම',
+    desc: 'ආකර්ෂණ, තල්ලු කිරීම්, පේළි හා මූලික ශක්ති ව්‍යායාම',
   },
   gym_weights: {
     label: 'බර ඉසිලීම හා ශක්ති පුහුණුව',

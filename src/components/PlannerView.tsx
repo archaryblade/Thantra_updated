@@ -1621,7 +1621,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         />
       )}
 
-      {/* Timeline Coach: Runway, Feasibility, Subject Targets, Sleep Floor & Strength Targets */}
+      {/* Exam Timeline & Study Coach */}
       <section className="glass-panel rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -1643,12 +1643,12 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   {feasibility.status === 'on_track'
                     ? isSi ? 'නිවැරදි මඟේ' : 'On Track'
                     : feasibility.status === 'at_risk'
-                      ? isSi ? 'අවදානම්' : 'At Risk'
-                      : isSi ? 'අසාධ්‍යයි / ඉඩ මදි' : 'Unrealistic'}
+                      ? isSi ? 'අවදානම්' : 'Tight Schedule'
+                      : isSi ? 'කාලය මදි' : 'Overloaded'}
                 </span>
                 {runway.triageHighYield && (
                   <span className="rounded-md bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
-                    {isSi ? 'ඉහළ ලකුණු ප්‍රමුඛතාව' : 'High-Yield Triage'}
+                    {isSi ? 'කෙටි කාල සැලැස්ම' : 'Priority Mode'}
                   </span>
                 )}
               </div>
@@ -1704,7 +1704,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   />
                 </div>
 
-                {/* Proportional Runway Bar */}
+                {/* Proportional Study Plan Bar */}
                 <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-200/70 dark:bg-white/10">
                   {runway.phases.map((ph) => {
                     if (ph.days <= 0) return null;
@@ -1716,13 +1716,21 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                           : ph.id === 'simulation'
                             ? 'bg-violet-500'
                             : 'bg-emerald-500';
+                    const phaseName =
+                      ph.id === 'learn'
+                        ? isSi ? 'ඉගෙනුම' : 'Learn'
+                        : ph.id === 'practice'
+                          ? isSi ? 'පුහුණුව' : 'Practice'
+                          : ph.id === 'simulation'
+                            ? isSi ? 'පෙරහුරු විභාග' : 'Mock Exams'
+                            : isSi ? 'අවසන් සමාලෝචනය' : 'Final Review';
                     const widthPct = Math.max(4, Math.round((ph.days / Math.max(1, runway.daysLeft)) * 100));
                     return (
                       <div
                         key={ph.id}
                         style={{ width: `${widthPct}%` }}
                         className={`${colorClass} h-full transition-all`}
-                        title={`${ph.id}: ${ph.days}d (${ph.pct}%)`}
+                        title={`${phaseName}: ${ph.days}${isSi ? 'දි' : 'd'} (${ph.pct}%)`}
                       />
                     );
                   })}
@@ -1734,10 +1742,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       ph.id === 'learn'
                         ? isSi ? 'ඉගෙනුම' : 'Learn'
                         : ph.id === 'practice'
-                          ? isSi ? 'දුර්වල පුහුණු' : 'Weak Practice'
+                          ? isSi ? 'පුහුණුව' : 'Practice'
                           : ph.id === 'simulation'
-                            ? isSi ? 'විභාග අනුකරණ' : 'Exam Sim'
-                            : isSi ? 'ලිහිල්' : 'Taper';
+                            ? isSi ? 'පෙරහුරු විභාග' : 'Mock Exams'
+                            : isSi ? 'අවසන් සමාලෝචනය' : 'Final Review';
                     const dotColor =
                       ph.id === 'learn'
                         ? 'bg-sky-500'
@@ -1756,11 +1764,11 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 </div>
               </div>
 
-              {/* Adjustable Runway % Weights + High-Yield Scope Toggle */}
+              {/* Adjustable Study Plan Split % + Important Topics Toggle */}
               <div className="space-y-2 lg:col-span-7">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    {isSi ? 'අදියර අනුපාත % (ඉගෙනුම / පුහුණුව / අනුකරණ / ලිහිල්)' : 'Phase Split % (Learn / Practice / Sim / Taper)'}
+                    {isSi ? 'අධ්‍යයන සැලැස්ම බෙදීම (%)' : 'Study Plan Split (%)'}
                   </span>
                   <button
                     type="button"
@@ -1776,8 +1784,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     }`}
                   >
                     {db.routineBlueprint?.highYieldOnly
-                      ? isSi ? 'ඉහළ ලකුණු ඒකක පමණි: සක්‍රීයයි' : 'High-Yield Filter: ON'
-                      : isSi ? 'සියලු ඒකක ඇතුළත්' : 'Scope: All Syllabus'}
+                      ? isSi ? 'වැදගත් ඒකක පමණි: සක්‍රීයයි' : 'Important Topics Only: ON'
+                      : isSi ? 'සියලු ඒකක' : 'All Topics'}
                   </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1785,8 +1793,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     [
                       ['learn', isSi ? 'ඉගෙනුම' : 'Learn'],
                       ['practice', isSi ? 'පුහුණුව' : 'Practice'],
-                      ['simulation', isSi ? 'අනුකරණ' : 'Sim'],
-                      ['taper', isSi ? 'ලිහිල්' : 'Taper'],
+                      ['simulation', isSi ? 'පෙරහුරු' : 'Mock Exams'],
+                      ['taper', isSi ? 'සමාලෝචන' : 'Final Review'],
                     ] as Array<[keyof RunwayWeights, string]>
                   ).map(([k, lbl]) => (
                     <label key={k} className="glass-subtle inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs">
@@ -1905,12 +1913,12 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 </div>
               </div>
 
-              {/* Hard Sleep Floor & Sleep Consistency */}
+              {/* Minimum Sleep & Consistency */}
               <div className="glass-subtle rounded-xl p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
                     <MoonStar className="accent-text h-3.5 w-3.5" />
-                    {isSi ? 'අනිවාර්ය නින්ද සහ ස්ථාවරත්වය' : 'Hard Sleep Floor & Consistency'}
+                    {isSi ? 'අවම නින්ද සහ ස්ථාවරත්වය' : 'Minimum Sleep & Consistency'}
                   </span>
                   <span className="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                     {sleepStats.nightsTracked > 0
@@ -1922,7 +1930,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   <AppSelect
                     value={String(db.routineBlueprint?.minSleepHours ?? db.minSleepHours ?? 7)}
                     onValueChange={(v) => onUpdateCoachGoals?.({ minSleepHours: Number(v) })}
-                    ariaLabel={isSi ? 'අවම නින්ද පැය' : 'Minimum sleep floor'}
+                    ariaLabel={isSi ? 'අවම නින්ද පැය' : 'Minimum sleep'}
                     prefix={isSi ? 'අවම නින්ද' : 'Min Sleep'}
                     variant="inline"
                     size="sm"
@@ -1938,7 +1946,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         if (v) onLogSleepNight(Number(v), today);
                       }}
                       ariaLabel={isSi ? 'නින්දට ගිය වේලාව සටහන් කරන්න' : 'Log actual bedtime'}
-                      prefix={isSi ? 'නින්ද සටහන' : 'Log Bed'}
+                      prefix={isSi ? 'නින්ද වේලාව' : 'Bedtime'}
                       variant="inline"
                       size="sm"
                       options={[
@@ -1955,17 +1963,17 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   <div className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
                     {isSi
                       ? `කෙටි නින්දක් නිසා අද සැලසුමේ බර ${sleepStats.recoveryCutPct}% කින් අඩු කර ඇත.`
-                      : `Recovery guard active: load reduced by ${sleepStats.recoveryCutPct}% after short/late sleep.`}
+                      : `Lighter day active: study load reduced by ${sleepStats.recoveryCutPct}% after short sleep.`}
                   </div>
                 )}
               </div>
 
-              {/* Strength Targets */}
+              {/* Fitness Goals */}
               <div className="glass-subtle rounded-xl p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
                     <Dumbbell className="accent-text h-3.5 w-3.5" />
-                    {isSi ? 'ශක්ති ඉලක්ක' : 'Strength Targets'}
+                    {isSi ? 'යෝග්‍යතා ඉලක්ක' : 'Fitness Goals'}
                   </span>
                   {onAddStrengthTarget && (
                     <button
@@ -1981,8 +1989,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 {(db.strengthTargets || []).length === 0 && !showAddStrength && (
                   <p className="muted-xs">
                     {isSi
-                      ? 'ශාරීරික ශක්ති ඉලක්ක (උදා: පුෂ්-අප්, ස්කොට්, 5km) දින වකවානු සමඟ එක් කරන්න.'
-                      : 'Add measurable strength targets (e.g., push-ups, squat kg, run time) with target dates.'}
+                      ? 'ඔබගේ ව්‍යායාම ඉලක්ක (උදා: දිවීමේ කාලය, පුෂ්-අප්, සතියට ව්‍යායාම දින) දින සමඟ එක් කරන්න.'
+                      : 'Optional: add personal fitness goals (e.g., run time, push-ups, or workouts per week).'}
                   </p>
                 )}
 
@@ -2626,7 +2634,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     {weakItems.length > 0 && (
                       <div className="space-y-1">
                         <div className="text-[11px] font-medium text-[#8b5cf6] dark:text-[#a78bfa]">
-                          {isSi ? 'දුර්වල-20% ඉලක්ක' : 'Weak-20% focus'}
+                          {isSi ? 'දුර්වල ඒකක' : 'Needs focus'}
                         </div>
                         <div className="divide-y divide-slate-200/70 dark:divide-white/[0.07]">
                           {weakItems.map((wt) => (
@@ -2643,7 +2651,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                                 </span>
                               </span>
                               <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#7c3aed] dark:text-[#c4b5fd]">
-                                {wt.currentPct !== null ? `${Math.round(wt.currentPct)}%` : 'Weak-20%'}
+                                {wt.currentPct !== null ? `${Math.round(wt.currentPct)}%` : isSi ? 'දුර්වල' : 'Weak'}
                               </span>
                             </button>
                           ))}
@@ -3614,7 +3622,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                           {b.unit && topicWhyByUnit.get(b.unit)?.isWeak20 && (expandedWhyId === b.id || isRunning || isPaused) && (
                             <span className="inline-flex items-center gap-1 rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-700 dark:text-rose-300">
                               <Target className="h-3 w-3" />
-                              {isSi ? 'දුර්වල 20%' : 'Weak-20%'}
+                              {isSi ? 'දුර්වල ඒකකය' : 'Weak topic'}
                             </span>
                           )}
                           {b.speedDrillSourceId && (
@@ -4351,8 +4359,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 onChange={(e) => onUpdateDayLog({ notes: e.target.value })}
                 placeholder={
                   isSi
-                    ? 'දුර්වල සූත්‍ර, සුළු අතපසුවීම් හෝ ව්‍යායාම ප්‍රගතිය සටහන් කරන්න...'
-                    : 'Log weak formulas, silly mistakes, or calisthenics progression...'
+                    ? 'දුර්වල සූත්‍ර, සුළු අතපසුවීම් හෝ ව්‍යායාම සටහන් කරන්න...'
+                    : 'Log weak formulas, mistakes, or workout notes...'
                 }
                 className="mt-1 w-full rounded-lg border border-slate-300/70 bg-white/80 px-3 py-2 text-sm text-slate-900 focus:border-[var(--accent-primary)] focus:outline-none dark:border-white/15 dark:bg-slate-950/60 dark:text-slate-100"
               />
@@ -4637,8 +4645,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       </h3>
                       <p className="muted-xs mt-0.5">
                         {isSi
-                          ? 'දැනට ශරීර පුහුණු සැසි සැලසුම් කර නැත. සැකසුමෙන් ඕනෑම වේලාවක ව්‍යායාම එක් කරන්න.'
-                          : 'No body training scheduled right now. Add workouts anytime in Setup.'}
+                          ? 'දැනට ව්‍යායාම සැසි සැලසුම් කර නැත. සැකසුමෙන් ඕනෑම වේලාවක ව්‍යායාම එක් කරන්න.'
+                          : 'No exercise scheduled right now. Add workouts anytime in Setup.'}
                       </p>
                     </div>
                     <button
@@ -4659,7 +4667,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             const cardTitle =
               useCustomTraining && bt
                 ? translateBlockTitle(bt.title, { cat: 'vtaper' }, lang, plan, db)
-                : localizedStage?.label || (isSi ? 'ශරීර පුහුණුව' : 'Body Training');
+                : localizedStage?.label || (isSi ? 'ව්‍යායාම' : 'Exercise');
             const cardSub =
               useCustomTraining && bt
                 ? isSi

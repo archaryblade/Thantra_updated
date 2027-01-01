@@ -75,16 +75,16 @@ interface RankedUnitChoice {
 
 const PHASE_LABEL_EN: Record<RunwayPhaseId, string> = {
   learn: 'Learn',
-  practice: 'Weakness Practice',
-  simulation: 'Exam Sim',
-  taper: 'Taper',
+  practice: 'Practice',
+  simulation: 'Mock Exams',
+  taper: 'Final Review',
 };
 
 const PHASE_LABEL_SI: Record<RunwayPhaseId, string> = {
   learn: 'ඉගෙනුම් අදියර',
-  practice: 'දුර්වල ඒකක පුහුණුව',
-  simulation: 'විභාග අනුකරණ',
-  taper: 'ලිහිල් සමාලෝචන',
+  practice: 'පුහුණු අදියර',
+  simulation: 'පෙරහුරු විභාග',
+  taper: 'අවසන් සමාලෝචනය',
 };
 
 function getRankedPoolsBySubject(
@@ -276,10 +276,10 @@ function buildDayFromBlueprint(
       || (db.strengthTargets || [])[0];
     const trainWhyEn = activeStrength
       ? `Strength goal: ${activeStrength.title} (${activeStrength.currentValue}/${activeStrength.targetValue}${activeStrength.unit} by ${activeStrength.targetDate})`
-      : `Strength consistency (${bt.days.length}d/wk) · ${phase === 'taper' ? 'Recovery load' : 'Physical readiness'}`;
+      : `Workout routine (${bt.days.length}d/wk) · ${phase === 'taper' ? 'Lighter session' : 'Stay active'}`;
     const trainWhySi = activeStrength
-      ? `ශක්ති ඉලක්කය: ${activeStrength.title} (${activeStrength.currentValue}/${activeStrength.targetValue}${activeStrength.unit} · ${activeStrength.targetDate})`
-      : `ශක්ති පුහුණුව (සතියට දින ${bt.days.length}) · ශාරීරික සූදානම`;
+      ? `යෝග්‍යතා ඉලක්කය: ${activeStrength.title} (${activeStrength.currentValue}/${activeStrength.targetValue}${activeStrength.unit} · ${activeStrength.targetDate})`
+      : `ව්‍යායාම සැලැස්ම (සතියට දින ${bt.days.length}) · සෞඛ්‍ය සම්පන්න පුරුද්ද`;
 
     blocks.push({
       id: makeId('fit'),
@@ -294,7 +294,7 @@ function buildDayFromBlueprint(
       ...(trainCat === 'vtaper' ? { pin: true } : {}),
       status: 'pending',
       elapsedSec: 0,
-      title: bt.title || TRAINING_PRESETS[bt.style]?.defaultTitle || 'Body Training',
+      title: bt.title || TRAINING_PRESETS[bt.style]?.defaultTitle || 'Exercise',
       blueprintId: 'body_training',
       runwayPhase: phase,
       whyThisTopic: trainWhyEn,
@@ -609,16 +609,16 @@ function buildDayFromBlueprint(
       unitId = picked ? picked.id : null;
       if (phase === 'simulation' && usePractice) {
         title = picked
-          ? `${subjLabel} Timed Simulation (${paperYr}) — ${picked.title}`
-          : `${subjLabel} Timed Simulation (${paperYr})`;
+          ? `${subjLabel} Mock Exam (${paperYr}) — ${picked.title}`
+          : `${subjLabel} Mock Exam (${paperYr})`;
       } else if (phase === 'taper') {
         title = picked
-          ? `${subjLabel} Taper Recall — ${picked.title}`
-          : `${subjLabel} Taper Consolidation`;
+          ? `${subjLabel} Final Review — ${picked.title}`
+          : `${subjLabel} Quick Review`;
       } else if (usePractice) {
         title = picked
-          ? `${subjLabel} Past Paper Drill (${paperYr}) — ${picked.title}`
-          : `${subjLabel} Past Paper Drill (${paperYr})`;
+          ? `${subjLabel} Past Paper Practice (${paperYr}) — ${picked.title}`
+          : `${subjLabel} Past Paper Practice (${paperYr})`;
       } else {
         title = picked ? `${picked.title} (Theory & Notes)` : `${subjLabel} Core Theory`;
       }
@@ -634,12 +634,12 @@ function buildDayFromBlueprint(
       const targetMark = bp.subjectTargetMarks?.[rawSubj] ?? bp.subjectTargetMarks?.[subjKey];
       title =
         phase === 'simulation'
-          ? `${displaySubj} — Timed Exam Simulation`
+          ? `${displaySubj} — Timed Mock Exam`
           : phase === 'taper'
-            ? `${displaySubj} — Light Taper Review`
+            ? `${displaySubj} — Final Review`
             : isPractice
-              ? `${displaySubj} — Weakness Practice & Drills`
-              : `${displaySubj} — Deep Study & Concepts`;
+              ? `${displaySubj} — Practice Questions`
+              : `${displaySubj} — Study & Notes`;
       whyEn = targetMark
         ? `${PHASE_LABEL_EN[phase]} · Target ${targetMark}%`
         : `${PHASE_LABEL_EN[phase]} · Balanced rotation`;
@@ -759,7 +759,7 @@ export function buildDayTemplate(
       )
       .replace(/\{paper\}/g, String(paperYr))
       .replace('{vt.stage}', String(vtStage ? vtStage.stage : 1))
-      .replace('{vt.short}', vtStage ? vtStage.short : 'Body Training');
+      .replace('{vt.short}', vtStage ? vtStage.short : 'Exercise');
 
     const [rawSt, rawEn] = times[i] || [360 + i * 75, 420 + i * 75];
     const dur = Math.max(15, rawEn - rawSt);

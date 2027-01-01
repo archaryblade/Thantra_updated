@@ -53,7 +53,7 @@ export const BUILTIN_PLAN_TEMPLATE = ({
       "subj": "recall"
     },
     "vtaper": {
-      "label": "Calisthenics & Strength",
+      "label": "Bodyweight & Strength",
       "subj": "vtaper"
     },
     "english": {
@@ -682,17 +682,17 @@ export const BUILTIN_PLAN_TEMPLATE = ({
       "short": "Upper-body push, pull & core foundation",
       "exercises": [
         {
-          "name": "Calisthenics: vertical push (shoulders)",
+          "name": "Bodyweight: vertical push (shoulders)",
           "prescription": "4 sets × 8–10 reps · slow 4-second lowering · 2 min rest",
           "cue": "Full range of motion; keep elbows tucked and core braced."
         },
         {
-          "name": "Calisthenics: horizontal push (chest & triceps)",
+          "name": "Bodyweight: horizontal push (chest & triceps)",
           "prescription": "4 sets × 10 reps · 2-second pause at the bottom",
           "cue": "Move to a harder variation once every rep feels easy."
         },
         {
-          "name": "Calisthenics: horizontal pull (back)",
+          "name": "Bodyweight: horizontal pull (back)",
           "prescription": "4 sets × 10 reps · 2-second squeeze at the top",
           "cue": "Lead with the elbows and keep the torso still."
         },
@@ -709,17 +709,17 @@ export const BUILTIN_PLAN_TEMPLATE = ({
       "short": "Progressive overload: push, pull & core",
       "exercises": [
         {
-          "name": "Calisthenics: vertical push (shoulders)",
+          "name": "Bodyweight: vertical push (shoulders)",
           "prescription": "5 sets × 8–10 reps · slow 4-second lowering · 2 min rest",
           "cue": "Full range of motion; keep elbows tucked and core braced."
         },
         {
-          "name": "Calisthenics: horizontal push (chest & triceps)",
+          "name": "Bodyweight: horizontal push (chest & triceps)",
           "prescription": "5 sets × 12 reps · 2-second pause at the bottom",
           "cue": "Move to a harder variation once every rep feels easy."
         },
         {
-          "name": "Calisthenics: horizontal pull (back)",
+          "name": "Bodyweight: horizontal pull (back)",
           "prescription": "5 sets × 12 reps · 2-second squeeze at the top",
           "cue": "Lead with the elbows and keep the torso still."
         },
@@ -736,17 +736,17 @@ export const BUILTIN_PLAN_TEMPLATE = ({
       "short": "High-volume push, pull & core with drop sets",
       "exercises": [
         {
-          "name": "Calisthenics: vertical push (shoulders)",
+          "name": "Bodyweight: vertical push (shoulders)",
           "prescription": "5 sets × 8–10 reps · slow 4-second lowering · 2 min rest",
           "cue": "Full range of motion; keep elbows tucked and core braced."
         },
         {
-          "name": "Calisthenics: horizontal push (chest & triceps)",
+          "name": "Bodyweight: horizontal push (chest & triceps)",
           "prescription": "5 sets × 12 reps · 2-second pause at the bottom",
           "cue": "Move to a harder variation once every rep feels easy."
         },
         {
-          "name": "Calisthenics: horizontal pull (back)",
+          "name": "Bodyweight: horizontal pull (back)",
           "prescription": "5 sets × 12 reps · 2-second squeeze at the top",
           "cue": "Lead with the elbows and keep the torso still."
         },
@@ -763,17 +763,17 @@ export const BUILTIN_PLAN_TEMPLATE = ({
       "short": "Consolidation: full-range push, pull & core",
       "exercises": [
         {
-          "name": "Calisthenics: vertical push (shoulders)",
+          "name": "Bodyweight: vertical push (shoulders)",
           "prescription": "5 sets × 8–10 reps · slow 4-second lowering · 2 min rest",
           "cue": "Full range of motion; keep elbows tucked and core braced."
         },
         {
-          "name": "Calisthenics: horizontal push (chest & triceps)",
+          "name": "Bodyweight: horizontal push (chest & triceps)",
           "prescription": "5 sets × 15 reps · 2-second pause at the bottom",
           "cue": "Move to a harder variation once every rep feels easy."
         },
         {
-          "name": "Calisthenics: horizontal pull (back)",
+          "name": "Bodyweight: horizontal pull (back)",
           "prescription": "5 sets × 15 reps · 2-second squeeze at the top",
           "cue": "Lead with the elbows and keep the torso still."
         },
@@ -801,7 +801,7 @@ export const BUILTIN_PLAN_TEMPLATE = ({
         {
           "time": "05:15 PM – 06:05 PM",
           "cat": "vtaper",
-          "title": "Calisthenics Stage {vt.stage}: {vt.short}"
+          "title": "Workout Stage {vt.stage}: {vt.short}"
         },
         {
           "time": "06:30 PM – 08:30 PM",
@@ -840,7 +840,7 @@ export const BUILTIN_PLAN_TEMPLATE = ({
         {
           "time": "07:00 PM – 07:50 PM",
           "cat": "vtaper",
-          "title": "Calisthenics Stage {vt.stage}: {vt.short}"
+          "title": "Workout Stage {vt.stage}: {vt.short}"
         },
         {
           "time": "08:00 PM – 10:30 PM",
@@ -874,7 +874,7 @@ export const BUILTIN_PLAN_TEMPLATE = ({
         {
           "time": "07:00 PM – 07:50 PM",
           "cat": "vtaper",
-          "title": "Calisthenics Stage {vt.stage}: {vt.short}"
+          "title": "Workout Stage {vt.stage}: {vt.short}"
         },
         {
           "time": "08:00 PM – 09:00 PM",
@@ -902,7 +902,7 @@ export const BUILTIN_PLAN_TEMPLATE = ({
         {
           "time": "07:00 PM – 07:50 PM",
           "cat": "vtaper",
-          "title": "Calisthenics Stage {vt.stage}: {vt.short}"
+          "title": "Workout Stage {vt.stage}: {vt.short}"
         },
         {
           "time": "08:00 PM – 09:00 PM",
@@ -953,7 +953,7 @@ export const BUILTIN_PLAN_TEMPLATE = ({
         {
           "time": "05:15 PM – 06:05 PM",
           "cat": "vtaper",
-          "title": "Calisthenics Stage {vt.stage}: {vt.short}"
+          "title": "Workout Stage {vt.stage}: {vt.short}"
         },
         {
           "time": "06:30 PM – 09:00 PM",
@@ -992,7 +992,7 @@ export const BUILTIN_PLAN_TEMPLATE = ({
         {
           "time": "04:15 PM – 05:05 PM",
           "cat": "vtaper",
-          "title": "Calisthenics Stage {vt.stage}: {vt.short}"
+          "title": "Workout Stage {vt.stage}: {vt.short}"
         },
         {
           "time": "05:20 PM – 07:50 PM",
@@ -1044,7 +1044,7 @@ export const BUILTIN_PLAN_TEMPLATE = ({
       {
         "time": "04:15 PM – 05:05 PM",
         "cat": "vtaper",
-        "title": "Calisthenics Stage {vt.stage}: {vt.short}"
+        "title": "Workout Stage {vt.stage}: {vt.short}"
       },
       {
         "time": "05:20 PM – 07:50 PM",
@@ -1072,7 +1072,7 @@ export const BUILTIN_PLAN_TEMPLATE = ({
         {
           "time": "05:15 PM – 06:05 PM",
           "cat": "vtaper",
-          "title": "Calisthenics Stage {vt.stage}: {vt.short}"
+          "title": "Workout Stage {vt.stage}: {vt.short}"
         },
         {
           "time": "06:30 PM – 08:30 PM",
@@ -1116,7 +1116,7 @@ export const BUILTIN_PLAN_TEMPLATE = ({
         {
           "time": "04:15 PM – 05:05 PM",
           "cat": "vtaper",
-          "title": "Calisthenics Stage {vt.stage}: {vt.short}"
+          "title": "Workout Stage {vt.stage}: {vt.short}"
         },
         {
           "time": "05:20 PM – 07:50 PM",

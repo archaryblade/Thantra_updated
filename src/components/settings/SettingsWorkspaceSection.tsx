@@ -515,8 +515,8 @@ export const SettingsWorkspaceSection: React.FC<SettingsWorkspaceSectionProps> =
                             : db.routineBlueprint?.bodyTraining?.style === 'custom'
                               ? t('planner.focusWorkout')
                               : isSi
-                                ? 'ශරීර පුහුණුව'
-                                : 'Body Training',
+                                ? 'ව්‍යායාම'
+                                : 'Exercise',
                 ],
               ] as Array<[FocusMode, string]>
             ).map(([val, lbl]) => (

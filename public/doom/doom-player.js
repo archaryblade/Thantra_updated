@@ -175,36 +175,42 @@
 
       setStatus('Starting Chocolate Doom');
       window.Module = {
-        noInitialRun: true,
+        arguments: [
+          '-iwad',
+          'freedoom1.wad',
+          '-window',
+          '-nogui',
+          '-nomusic',
+          '-config',
+          'default.cfg',
+        ],
         canvas,
         locateFile: (path) => `./${path}`,
         preRun: [
           () => {
-            window.Module.FS.createDataFile('/', 'freedoom1.wad', wadBytes, true, true, true);
-            window.Module.FS.createDataFile('/', 'default.cfg', cfgBytes, true, true, true);
+            const createDataFile = window.Module.FS?.createDataFile
+              ? window.Module.FS.createDataFile.bind(window.Module.FS)
+              : window.Module.FS_createDataFile;
+            if (typeof createDataFile !== 'function') {
+              throw new Error('WASM filesystem is unavailable');
+            }
+            createDataFile('/', 'freedoom1.wad', wadBytes, true, true, true);
+            createDataFile('/', 'default.cfg', cfgBytes, true, true, true);
           },
         ],
         onRuntimeInitialized: () => {
-          try {
-            window.Module.callMain([
-              '-iwad',
-              'freedoom1.wad',
-              '-window',
-              '-nogui',
-              '-nomusic',
-              '-config',
-              'default.cfg',
-            ]);
-            if (overlayEl) overlayEl.hidden = true;
-            canvas?.focus();
-            window.parent?.postMessage({ type: 'thantra-doom-ready' }, '*');
-          } catch (err) {
-            setStatus(`Engine error: ${err instanceof Error ? err.message : String(err)}`);
-          }
+          if (overlayEl) overlayEl.hidden = true;
+          canvas?.focus();
+          window.parent?.postMessage({ type: 'thantra-doom-ready' }, '*');
+        },
+        onAbort: (reason) => {
+          if (overlayEl) overlayEl.hidden = false;
+          setStatus(`Engine stopped: ${reason ? String(reason) : 'unexpected error'}`);
         },
         print: (text) => {
           if (typeof text === 'string' && text.includes('I_InitGraphics')) {
             if (overlayEl) overlayEl.hidden = true;
+            canvas?.focus();
           }
         },
         printErr: (text) => {

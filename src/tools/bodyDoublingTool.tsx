@@ -2026,8 +2026,8 @@ const BodyDoublingPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
                 <Lock className="h-3.5 w-3.5 shrink-0" />
                 <span>
                   {lang === 'si'
-                    ? 'Temptation Bundling සක්‍රීයයි: YouTube ශ්‍රව්‍ය වාදනය කිරීමට ප්‍රශ්න පත්‍ර හෝ ශරීර පුහුණු ව්‍යායාම ටයිමරයක් අරඹන්න.'
-                    : 'Temptation Bundling active: start a Past Paper or Strength Training / Workout timer to unlock reward audio.'}
+                    ? 'අවධානය සඳහා ශ්‍රව්‍ය අගුල සක්‍රීයයි: YouTube ශ්‍රව්‍ය වාදනය කිරීමට ප්‍රශ්න පත්‍ර හෝ ව්‍යායාම ටයිමරයක් අරඹන්න.'
+                    : 'Focus Audio Lock active: start a Past Paper or Workout timer to unlock audio.'}
                 </span>
               </div>
             )}
@@ -2170,7 +2170,7 @@ const BodyDoublingPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
               <span className="flex items-center gap-1.5">
                 <Radio className="accent-text h-3.5 w-3.5" />
-                {lang === 'si' ? 'ජාල සම්බන්ධතා තත්ත්වය' : 'Mesh Network Telemetry'}
+                {lang === 'si' ? 'ජාල සම්බන්ධතා තත්ත්වය' : 'Connection Status'}
               </span>
               <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                 {bd.topology

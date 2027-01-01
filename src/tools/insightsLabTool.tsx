@@ -355,20 +355,20 @@ const InsightsLabPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
                   ? `නිවැරදි මඟේ · දින ${runway.daysLeft}`
                   : feasibility.status === 'at_risk'
                     ? `අවදානම් · දින ${runway.daysLeft}`
-                    : `නින්ද සීමාවට නොගැළපේ · දින ${runway.daysLeft}`
+                    : `කාලය මදි · දින ${runway.daysLeft}`
                 : `${
                     feasibility.status === 'on_track'
                       ? 'On Track'
                       : feasibility.status === 'at_risk'
-                        ? 'At Risk'
-                        : 'Unrealistic'
+                        ? 'Tight Schedule'
+                        : 'Overloaded'
                   } · ${runway.daysLeft}d left`}
             </span>
             <span className="glass-subtle inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-mono text-slate-700 dark:text-slate-200">
               <MoonStar className="h-3.5 w-3.5 text-sky-500" />
               {isSi
-                ? `නින්ද ${sleepStats.consistencyPct}% (${sleepStats.minSleepHours}h+)`
-                : `Sleep ${sleepStats.consistencyPct}% (${sleepStats.minSleepHours}h floor)`}
+                ? `නින්ද ${sleepStats.consistencyPct}% (අවම ${sleepStats.minSleepHours}h)`
+                : `Sleep ${sleepStats.consistencyPct}% (${sleepStats.minSleepHours}h min)`}
             </span>
           </div>
         </div>
@@ -500,7 +500,7 @@ const InsightsLabPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
           {[
             [isSi ? 'අවදි බව' : 'Alertness', cog.alertnessPct, cog.alertnessPct >= 70 ? 'bg-emerald-500' : 'bg-amber-500'],
             [isSi ? 'අවධානය' : 'Focus', cog.focusPct, cog.focusPct >= 70 ? 'bg-sky-500' : 'bg-amber-500'],
-            [isSi ? 'මානසික බර' : 'Cognitive Load', cog.cognitiveLoadPct, cog.cognitiveLoadPct >= 80 ? 'bg-rose-500' : 'bg-indigo-500'],
+            [isSi ? 'දෛනික බර' : 'Daily Load', cog.cognitiveLoadPct, cog.cognitiveLoadPct >= 80 ? 'bg-rose-500' : 'bg-indigo-500'],
           ].map(([label, val, barCls]) => (
             <div key={String(label)} className="glass-subtle rounded-xl p-3 space-y-1.5">
               <div className="flex items-center justify-between text-xs">

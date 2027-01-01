@@ -561,8 +561,8 @@ export function packDaySchedule(
             elapsedSec: 0,
             runwayPhase: 'learn',
             title: `Rapid Theory Sweep: ${topTheory.title}`.slice(0, 120),
-            whyThisTopic: 'Theory deadline guard: high-yield rapid sweep',
-            whyThisTopicSi: 'සිද්ධාන්ත කාලසීමා ආරක්ෂකය: වේගවත් ඒකක ආවරණය',
+            whyThisTopic: 'Important topics review (exam approaching)',
+            whyThisTopicSi: 'විභාගය ළං වන නිසා වැදගත් ඒකක සමාලෝචනය',
           });
         }
       }
@@ -1277,7 +1277,7 @@ export function computeDayWarnings(
             ? `නින්ද සීමාව ආරක්ෂා කිරීමට සැසි ${unschedCount} ක් අද ඉවත් කරන ලදී — ඉඩ ඇති පමණක් හෙටට ගෙන යන්න.`
             : `සැසි ${unschedCount} ක් අද කාල සීමාවට ඇතුළත් කළ නොහැකි විය.`
           : sleepDropped > 0
-            ? `${unschedCount} lower-priority block${unschedCount === 1 ? '' : 's'} dropped to protect your sleep floor.`
+            ? `${unschedCount} lower-priority block${unschedCount === 1 ? '' : 's'} dropped to protect your minimum sleep.`
             : `${unschedCount} block${unschedCount === 1 ? '' : 's'} couldn't fit today's budget before sleep limits.`,
     });
   }
@@ -1771,19 +1771,19 @@ export function replanFromToday(
   const phaseEn: Record<RunwayPhaseId, string> = {
     learn: 'Learn',
     practice: 'Practice',
-    simulation: 'Exam Sim',
-    taper: 'Taper',
+    simulation: 'Mock Exams',
+    taper: 'Final Review',
   };
   const phaseSi: Record<RunwayPhaseId, string> = {
     learn: 'ඉගෙනුම',
     practice: 'පුහුණුව',
-    simulation: 'අනුකරණ',
-    taper: 'ලිහිල්',
+    simulation: 'පෙරහුරු විභාග',
+    taper: 'අවසන් සමාලෝචනය',
   };
   const feasEn =
-    feas.status === 'on_track' ? 'On track' : feas.status === 'at_risk' ? 'At risk' : 'Unrealistic';
+    feas.status === 'on_track' ? 'On track' : feas.status === 'at_risk' ? 'Tight schedule' : 'Overloaded';
   const feasSi =
-    feas.status === 'on_track' ? 'නිවැරදි මඟේ' : feas.status === 'at_risk' ? 'අවදානම්' : 'නින්ද සීමාව ඉක්මවයි';
+    feas.status === 'on_track' ? 'නිවැරදි මඟේ' : feas.status === 'at_risk' ? 'කාලය තදයි' : 'කාලය මදි';
 
   const prefixEn = opts.blockTitle
     ? `${REPLAN_TRIGGER_EN[trigger]} ("${opts.blockTitle.slice(0, 28)}")`
@@ -1806,7 +1806,7 @@ export function replanFromToday(
     detailsEn.push(`-${sleepStats.recoveryCutPct}% sleep recovery load`);
     detailsSi.push(`නින්ද ආරක්ෂාවට බර -${sleepStats.recoveryCutPct}%`);
   } else if (packToday.dropped > 0) {
-    detailsEn.push(`${packToday.dropped} deferred before sleep floor`);
+    detailsEn.push(`${packToday.dropped} moved to tomorrow to protect sleep`);
     detailsSi.push(`නින්ද සීමාවට පෙර සැසි ${packToday.dropped} ක් ඉවත් කළා`);
   }
   detailsEn.push(feasEn);
