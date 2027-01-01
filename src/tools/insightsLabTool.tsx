@@ -713,18 +713,18 @@ const InsightsLabPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
               <ShieldAlert className="h-4 w-4 text-rose-500" />
             )}
             <span>
-              {isSi ? 'සහතික කළ අධ්‍යයන විගණනය ' : 'Signed Study Audit '}
+              {isSi ? 'සත්‍යාපිත ක්‍රියාකාරකම් ලොගය ' : 'Activity Log '}
               {auditVerdict.empty
                 ? isSi
                   ? '· හිස් (සටහන් 0)'
                   : '· Empty (0 entries)'
                 : isSi
                   ? `(සටහන් ${auditVerdict.length} · ${
-                      auditVerdict.valid ? 'දාමය සුරක්ෂිතයි' : `බිඳීම #${auditVerdict.brokenAtIdx}`
-                    } · අත්සන් ${fullSigStats.verifiedSigCount}/${fullSigStats.signedCount})`
+                      auditVerdict.valid ? 'සුරක්ෂිතයි' : `දෝෂය #${auditVerdict.brokenAtIdx}`
+                    })`
                   : `(${auditVerdict.length} entries · ${
-                      auditVerdict.valid ? 'Chain intact' : `Broken @ #${auditVerdict.brokenAtIdx}`
-                    } · ${fullSigStats.verifiedSigCount}/${fullSigStats.signedCount} signed)`}
+                      auditVerdict.valid ? 'Intact' : `Issue @ #${auditVerdict.brokenAtIdx}`
+                    })`}
             </span>
           </div>
 
@@ -745,16 +745,16 @@ const InsightsLabPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
                 ctx.showToast(
                   auditVerdict.valid && fullSigStats.invalidSigAtIdx === null
                     ? isSi
-                      ? `දාම සටහන් ${auditVerdict.length} ක් සහ අත්සන් ${fullSigStats.verifiedSigCount} ක් තහවුරු විය.`
-                      : `Verified ${auditVerdict.length} chained hashes (${fullSigStats.verifiedSigCount} cryptographic signatures).`
+                      ? `සටහන් ${auditVerdict.length} ක් තහවුරු විය.`
+                      : `Verified ${auditVerdict.length} saved activity entries.`
                     : isSi
-                      ? 'වෙනස් කිරීමක් හඳුනා ගැනුණි (දාමය හෝ අත්සන නොගැළපේ).'
-                      : 'Tamper mismatch detected (broken hash or signature).'
+                      ? 'නොගැළපෙන සටහනක් හඳුනා ගැනුණි.'
+                      : 'Tamper mismatch detected in saved records.'
                 );
               }}
               className="glass-subtle rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
             >
-              {verifiedFlash ? (isSi ? 'තහවුරු විය ✓' : 'Verified ✓') : isSi ? 'දාමය පරීක්ෂා කරන්න' : 'Verify Chain'}
+              {verifiedFlash ? (isSi ? 'තහවුරු විය ✓' : 'Verified ✓') : isSi ? 'පරීක්ෂා කරන්න' : 'Verify Records'}
             </button>
             {!auditVerdict.empty && (
               <>
@@ -793,8 +793,8 @@ const InsightsLabPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
         {(ctx.db.auditChain || []).length === 0 ? (
           <p className="muted-xs">
             {isSi
-              ? 'හිස්ය (සටහන් 0). සම්පූර්ණ කළ සැසි, පුහුණු පරීක්ෂණ, මතක සමාලෝචන සහ අනුකරණ විභාග මෙහි රහස් අත්සනින් සුරැකේ.'
-              : 'Empty (0 entries). Completed blocks, practice checks, FSRS reviews, and mock exams append Ed25519/ECDSA-signed chained entries here.'}
+              ? 'හිස්ය (සටහන් 0). සම්පූර්ණ කළ සැසි, පුහුණු පරීක්ෂණ, මතක සමාලෝචන සහ අනුකරණ විභාග මෙහි සුරැකේ.'
+              : 'Empty (0 entries). Completed study sessions, practice checks, reviews, and mock exams are saved here.'}
           </p>
         ) : (
           <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1 font-mono text-[11px]">

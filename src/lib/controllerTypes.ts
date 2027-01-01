@@ -399,8 +399,11 @@ export interface PeerLeaderboardController {
   lastSyncedAt: number | null;
   lastError: string | null;
   rejectedCount: number;
+  chainLength?: number;
+  chainValid?: boolean;
   syncNow: () => Promise<void>;
   importPeerPacketJson: (raw: unknown) => Promise<{ ok: boolean; error?: string }>;
   exportMyPacketJson: () => Promise<string | null>;
+  exportChainJson?: () => Promise<string | null>;
   clearCachedPeers: () => Promise<void>;
 }

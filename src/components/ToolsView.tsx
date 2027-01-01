@@ -13,9 +13,7 @@ import type { AnimationLevel, PlanConfig, ScheduleBlock, WorklogDB } from '../ty
 import type { WakefulController } from '../hooks/useWakeful.ts';
 import type { StudyAudioToolsController } from '../hooks/useStudyAudioTools.ts';
 import type { BodyDoublingController } from '../hooks/useBodyDoubling.ts';
-import type { GlobalLeaderboardController } from '../hooks/useGlobalLeaderboard.ts';
 import type { PeerLeaderboardController } from '../lib/controllerTypes.ts';
-import type { FirebaseAuthSummary } from '../tools/types.ts';
 import {
   getSessionPresetsLocalized,
   isTemptationBundleTimerActive,
@@ -46,8 +44,6 @@ interface ToolsViewProps {
   audioTools: StudyAudioToolsController;
   bodyDoubling: BodyDoublingController;
   leaderboard: PeerLeaderboardController;
-  globalLeaderboard?: GlobalLeaderboardController;
-  auth?: FirebaseAuthSummary;
   cognitiveState: LiveCognitiveState;
   animations?: AnimationLevel;
   requestedToolId?: string | null;
@@ -86,8 +82,6 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
   audioTools,
   bodyDoubling,
   leaderboard,
-  globalLeaderboard,
-  auth,
   cognitiveState,
   animations = 'smooth',
   requestedToolId,
@@ -179,8 +173,6 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
       audioTools,
       bodyDoubling,
       leaderboard,
-      globalLeaderboard,
-      auth,
       cognitiveState,
       mutateDb,
       showToast,
@@ -211,8 +203,6 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
       audioTools,
       bodyDoubling,
       leaderboard,
-      globalLeaderboard,
-      auth,
       cognitiveState,
       db,
       globalMuted,
@@ -713,36 +703,6 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
               );
             })}
           </nav>
-
-          {/* Experimental Tools Small-Font Notice Below Tool Panel */}
-          {!sidebarCollapsed && (
-            <div className="mt-2.5 border-t border-slate-200/40 px-2 pt-2 dark:border-white/10">
-              <div className="text-[10px] leading-snug text-slate-500 dark:text-slate-400">
-                <div className="font-medium text-slate-600 dark:text-slate-300">
-                  {experimentalPlugins.map((p) => getToolTitle(p.id, p.name)).join(' · ')}
-                </div>
-                <div className="mt-0.5">
-                  {onOpenExperimentalSettings ? (
-                    <button
-                      type="button"
-                      onClick={onOpenExperimentalSettings}
-                      className="text-left text-[10px] text-slate-400 underline-offset-2 hover:text-slate-700 hover:underline dark:hover:text-slate-200"
-                    >
-                      {lang === 'si'
-                        ? 'පර්යේෂණාත්මක විකල්ප වල දිස්වේ'
-                        : 'Appears in experimental options'}
-                    </button>
-                  ) : (
-                    <span>
-                      {lang === 'si'
-                        ? 'පර්යේෂණාත්මක විකල්ප වල දිස්වේ'
-                        : 'Appears in experimental options'}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
         </aside>
 
         {/* Active Stage (Single or @container Split View) */}

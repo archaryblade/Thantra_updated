@@ -7,7 +7,6 @@ import type {
   WakefulController,
 } from '../lib/controllerTypes.ts';
 import type { LiveCognitiveState } from '../lib/studyEngine.ts';
-import type { GlobalLeaderboardController } from '../hooks/useGlobalLeaderboard.ts';
 
 export type ToolPluginCategory =
   | 'focus'
@@ -20,20 +19,6 @@ export type ToolPluginCategory =
   | 'analytics'
   | 'experimental';
 
-export interface FirebaseAuthSummary {
-  ready: boolean;
-  signedIn: boolean;
-  uid: string | null;
-  email: string | null;
-  emailVerified: boolean;
-  displayName: string | null;
-  photoUrl: string | null;
-  syncing: boolean;
-  lastSyncedAt: number | null;
-  onSignInGoogle: () => Promise<void>;
-  onSignOut: () => Promise<void>;
-}
-
 export interface ToolPluginContext {
   db: WorklogDB;
   plan: PlanConfig;
@@ -43,8 +28,6 @@ export interface ToolPluginContext {
   audioTools: StudyAudioToolsController;
   bodyDoubling: BodyDoublingController;
   leaderboard: PeerLeaderboardController;
-  globalLeaderboard?: GlobalLeaderboardController;
-  auth?: FirebaseAuthSummary;
   cognitiveState: LiveCognitiveState;
   mutateDb: (mutator: (draft: WorklogDB, plan: PlanConfig) => void) => void;
   showToast: (msg: string) => void;

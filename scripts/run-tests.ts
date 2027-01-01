@@ -54,6 +54,15 @@ import {
   verifyLeaderboardPacket,
 } from '../src/lib/leaderboard.ts';
 import {
+  appendPacketToChain,
+  createGenesisBlock,
+  exportLeaderboardChainJson,
+  extractLatestPacketsFromChain,
+  mergeLeaderboardChains,
+  parseLeaderboardChainJson,
+  verifyLeaderboardChain,
+} from '../src/lib/leaderboardChain.ts';
+import {
   LATEST_SYLLABUS_VERSION,
   MINIMAL_PLAN_TEMPLATE_JSON,
   MINIMAL_SYLLABUS_TEMPLATE_JSON,
@@ -3248,6 +3257,61 @@ async function main() {
     assert.equal(lbPlugin?.name, 'Leaderboard');
     assert.equal(translateWith('en', 'tool.leaderboard.title'), 'Leaderboard');
     assert.equal(translateWith('si', 'tool.leaderboard.title'), 'ප්‍රමුඛතා පුවරුව');
+  });
+
+  await test('53. Site-bound leaderboard hash chain: append, tamper detection, origin lock & merge', async () => {
+    const scopeA = 'https://thantra.example';
+    const scopeB = 'https://other.example';
+    const genesis = await createGenesisBlock(scopeA);
+    assert.equal(genesis.index, 0);
+    assert.equal(genesis.siteScope, scopeA);
+    assert.equal((await verifyLeaderboardChain([genesis], scopeA)).valid, true);
+    assert.equal((await verifyLeaderboardChain([genesis], scopeB)).valid, false);
+
+    const plan = createBlankPlanConfig();
+    const db = createEmptyWorklogDb();
+    db.leaderboardPrivacy = {
+      shareStudyTime: true,
+      shareExercises: true,
+      sharePapersXp: true,
+      shareInsights: true,
+      shareStudyRoom: false,
+    };
+    const now = Date.now();
+    const pkt1 = await buildSignedLeaderboardPacket({ db, plan, seq: 1, issuedAt: now - 5000 });
+    const pkt2 = await buildSignedLeaderboardPacket({ db, plan, seq: 2, issuedAt: now - 1000 });
+    assert.ok(pkt1 && pkt2);
+
+    const chain1 = await appendPacketToChain([genesis], pkt1!, { siteScope: scopeA, ts: now - 5000 });
+    assert.equal(chain1.length, 2);
+    assert.equal((await verifyLeaderboardChain(chain1, scopeA, true)).valid, true);
+
+    // Tampered payload rejected
+    const tampered = structuredClone(chain1);
+    if (tampered[1].payload.kind === 'entry') {
+      tampered[1].payload.packet.displayName = 'Hacker';
+    }
+    const tamperVerdict = await verifyLeaderboardChain(tampered, scopeA, true);
+    assert.equal(tamperVerdict.valid, false);
+    assert.equal(tamperVerdict.brokenAtIndex, 1);
+
+    // Foreign site chain rejected during merge
+    const foreignGenesis = await createGenesisBlock(scopeB);
+    const foreignChain = await appendPacketToChain([foreignGenesis], pkt2!, { siteScope: scopeB, ts: now - 1000 });
+    const foreignMerge = await mergeLeaderboardChains(chain1, foreignChain, { expectedSiteScope: scopeA });
+    assert.equal(foreignMerge.added, 0);
+    assert.ok(foreignMerge.rejected > 0);
+
+    // Valid same-site chain merges newer snapshot & round-trips export/parse
+    const chain2 = await appendPacketToChain(chain1, pkt2!, { siteScope: scopeA, ts: now - 1000 });
+    const validMerge = await mergeLeaderboardChains(chain1, chain2, { expectedSiteScope: scopeA });
+    assert.equal(validMerge.added, 1);
+    assert.equal(extractLatestPacketsFromChain(validMerge.chain)[0]?.seq, 2);
+
+    const exported = exportLeaderboardChainJson(validMerge.chain);
+    const parsed = parseLeaderboardChainJson(JSON.parse(exported));
+    assert.ok(parsed);
+    assert.equal(parsed!.blocks.length, validMerge.chain.length);
   });
 
   console.log(`\nALL ${passed} TEST SUITES PASSED`);

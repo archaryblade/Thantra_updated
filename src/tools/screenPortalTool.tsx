@@ -718,7 +718,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                  {isSi ? 'යෙදුම් හා AI ද්වාරය' : 'App & AI Portal'}
+                  {isSi ? 'තිර සම්බන්ධතාව' : 'Screen Link'}
                 </h2>
                 <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-300">
                   {isSi ? 'පර්යේෂණාත්මක' : 'Experimental'}
@@ -726,8 +726,8 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
               </div>
               <p className="muted-xs">
                 {isSi
-                  ? 'ScreenCapture + WebRTC P2P සහකාර තිර හුවමාරුව, Prompt පාලම හෝ Embed කළ හැකි වෙබ් යෙදුම්.'
-                  : 'Stream any AI site via ScreenCapture, share live over serverless WebRTC P2P to a phone/tablet, or dock embeddable apps.'}
+                  ? 'ඔබේ පරිගණක තිරයේ ටැබ් හෝ යෙදුම් දුරකථනයකට හෝ දෙවන තිරයකට බෙදාගන්න.'
+                  : 'Share a tab or app window to a phone or second screen, or open study sites inside a docked frame.'}
               </p>
             </div>
           </div>
@@ -1069,7 +1069,7 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
                   <Wifi className="accent-text h-4 w-4" />
-                  <span>{isSi ? 'WebRTC P2P සහකාර පාලම' : 'WebRTC P2P Companion Bridge'}</span>
+                  <span>{isSi ? 'දෙවන තිර සම්බන්ධතාව' : 'Second Screen Link'}</span>
                 </div>
                 <span
                   className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold ${
@@ -1078,14 +1078,14 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
                       : 'bg-slate-500/15 text-slate-500 dark:text-slate-400'
                   }`}
                 >
-                  {p2pActive ? (peerCount > 0 ? `P2P (${peerCount})` : 'P2P READY') : 'OFFLINE'}
+                  {p2pActive ? (peerCount > 0 ? `LIVE (${peerCount})` : 'READY') : 'OFFLINE'}
                 </span>
               </div>
 
               <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                 {isSi
-                  ? 'සේවාදායකයක් නොමැතිව සෘජු WebRTC හරහා දුරකථනයක් හෝ දෙවන උපාංගයක් සහකාර නරඹන්නෙකු ලෙස සම්බන්ධ කිරීමට QR කේතය පරිලෝකනය කරන්න.'
-                  : 'Stream this screen live to a phone, tablet, or second browser directly over encrypted serverless WebRTC P2P via QR code.'}
+                  ? 'QR කේතය පරිලෝකනය කර මෙම තිරය දුරකථනයකට හෝ ටැබ්ලටයකට සජීවීව බෙදාගන්න.'
+                  : 'Scan the QR code to view this screen live on a phone, tablet, or second browser.'}
               </p>
 
               {bridgeError && (
@@ -1421,11 +1421,11 @@ export const ScreenPortalPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx })
 
 export const screenPortalToolPlugin: ToolPlugin = {
   id: 'screen_portal',
-  name: 'App & AI Portal',
-  shortName: 'AI Portal',
-  subtitle: 'ScreenCapture app bridge, serverless WebRTC P2P viewer & quick launch',
+  name: 'Screen Link',
+  shortName: 'Screen Link',
+  subtitle: 'Share a tab or app to another screen',
   description:
-    'Stream an external AI website or app via ScreenCapture, share live over serverless WebRTC P2P to a companion device with prompt relay, or dock embeddable study tools.',
+    'Share a tab or app window to a phone or second screen, or open embeddable study tools.',
   category: 'experimental',
   icon: Cast,
   defaultEnabled: false,

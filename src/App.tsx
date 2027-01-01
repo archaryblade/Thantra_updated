@@ -46,7 +46,6 @@ import type {
   UnitMarkYear,
   WorklogDB,
 } from './types.ts';
-import type { User } from 'firebase/auth';
 import { ensureDayRecord, hasAnyScheduleSource, resetLogsOnly, resetPlansOnly } from './lib/migrate.ts';
 import { createBlankPlanConfig, createEmptyWorklogDb, parseDataImportJson } from './lib/planImport.ts';
 import {
@@ -150,12 +149,6 @@ import { CursorOverlay } from './components/CursorOverlay.tsx';
 import { useWakeful } from './hooks/useWakeful.ts';
 import { useBodyDoubling } from './hooks/useBodyDoubling.ts';
 import { usePeerLeaderboard } from './hooks/usePeerLeaderboard.ts';
-import { useGlobalLeaderboard } from './hooks/useGlobalLeaderboard.ts';
-import {
-  signInWithGooglePopup,
-  signOutFirebase,
-  subscribeFirebaseAuth,
-} from './services/firebase.ts';
 import {
   hydrateDoomEasterEggIdbLock,
   isDoomEasterEggDisabledClient,
@@ -163,7 +156,6 @@ import {
 } from './lib/doomEasterEgg.ts';
 import { DoomEasterEggModal } from './components/DoomEasterEggModal.tsx';
 import { LegalModal } from './components/LegalModal.tsx';
-import type { FirebaseAuthSummary } from './tools/types.ts';
 import {
   appendAuditChainEntry,
   buildIcsCalendar,
@@ -274,11 +266,6 @@ export default function App() {
   const [showDoomEasterEgg, setShowDoomEasterEgg] = useState(false);
   const [showLegalModal, setShowLegalModal] = useState(false);
   const [confirmEndDay, setConfirmEndDay] = useState(false);
-  const [firebaseAuthState, setFirebaseAuthState] = useState<{ ready: boolean; user: User | null }>({
-    ready: false,
-    user: null,
-  });
-  const [authSyncing, setAuthSyncing] = useState(false);
   const [wizardState, setWizardState] = useState<{
     open: boolean;
     flow: WizardFlow;
@@ -320,13 +307,6 @@ export default function App() {
   storageModeRef.current = storageMode;
   selectedDateRef.current = selectedDate;
 
-  useEffect(() => {
-    const unsub = subscribeFirebaseAuth((state) => {
-      setFirebaseAuthState(state);
-    });
-    return unsub;
-  }, []);
-
   const leaderboard = usePeerLeaderboard({
     db: db ?? createEmptyWorklogDb(),
     plan: plan ?? createBlankPlanConfig(),
@@ -334,18 +314,6 @@ export default function App() {
     studyRoomInRoom: bodyDoubling.inRoom,
     studyRoomChatCount: bodyDoubling.chatMessages.length,
     displayNameFallback: bodyDoubling.displayName,
-  });
-
-  const globalLeaderboard = useGlobalLeaderboard({
-    authReady: firebaseAuthState.ready,
-    uid: firebaseAuthState.user?.uid ?? null,
-    emailVerified: Boolean(firebaseAuthState.user?.emailVerified),
-    fallbackDisplayName:
-      db?.userProfile?.displayName?.trim() ||
-      firebaseAuthState.user?.displayName ||
-      bodyDoubling.displayName,
-    db: db ?? createEmptyWorklogDb(),
-    plan: plan ?? createBlankPlanConfig(),
   });
 
   const openNormalSettings = useCallback(() => {
@@ -717,55 +685,6 @@ export default function App() {
       );
     },
     [lang, mutateDb, navigateTab, showToast]
-  );
-
-  const firebaseAuthSummary: FirebaseAuthSummary = useMemo(
-    () => ({
-      ready: firebaseAuthState.ready,
-      signedIn: Boolean(firebaseAuthState.user),
-      uid: firebaseAuthState.user?.uid ?? null,
-      email: firebaseAuthState.user?.email ?? null,
-      emailVerified: Boolean(firebaseAuthState.user?.emailVerified),
-      displayName: firebaseAuthState.user?.displayName ?? null,
-      photoUrl: firebaseAuthState.user?.photoURL ?? null,
-      syncing: authSyncing || globalLeaderboard.publishing,
-      lastSyncedAt: globalLeaderboard.lastPublishedAt,
-      onSignInGoogle: async () => {
-        setAuthSyncing(true);
-        try {
-          const user = await signInWithGooglePopup();
-          if (user) {
-            showToast(
-              lang === 'si'
-                ? 'Google ගිණුම සමඟ ප්‍රවේශ විය (ගෝලීය ප්‍රමුඛතා පුවරුව සඳහා පමණි).'
-                : 'Signed in with Google for Global Leaderboard.'
-            );
-          }
-        } catch (err) {
-          showToast(err instanceof Error ? err.message : String(err));
-        } finally {
-          setAuthSyncing(false);
-        }
-      },
-      onSignOut: async () => {
-        setAuthSyncing(true);
-        try {
-          await signOutFirebase();
-          showToast(lang === 'si' ? 'Google ගිණුමෙන් පිටවිය.' : 'Signed out of Google.');
-        } finally {
-          setAuthSyncing(false);
-        }
-      },
-    }),
-    [
-      authSyncing,
-      firebaseAuthState.ready,
-      firebaseAuthState.user,
-      globalLeaderboard.lastPublishedAt,
-      globalLeaderboard.publishing,
-      lang,
-      showToast,
-    ]
   );
 
   const handleTriggerDoomEasterEgg = useCallback(() => {
@@ -3496,8 +3415,6 @@ export default function App() {
             audioTools={audioTools}
             bodyDoubling={bodyDoubling}
             leaderboard={leaderboard}
-            globalLeaderboard={globalLeaderboard}
-            auth={firebaseAuthSummary}
             cognitiveState={cognitiveState}
             animations={appearance.animations}
             requestedToolId={requestedToolId}

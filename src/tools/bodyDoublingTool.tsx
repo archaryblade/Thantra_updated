@@ -702,7 +702,7 @@ const BodyDoublingPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300">
                 <span>
-                  {lang === 'si' ? 'සංඥා සේවාදායක ලිපින (පේළියකට එක බැගින්)' : 'Nostr Signaling Relays (one per line)'}
+                  {lang === 'si' ? 'සම්බන්ධතා සේවාදායක (පේළියකට එක බැගින්)' : 'Relay Servers (one per line)'}
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -732,7 +732,7 @@ const BodyDoublingPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
                 <label className="text-[11px] text-slate-600 dark:text-slate-300">
-                  {lang === 'si' ? 'සෘජු ජාල සේවාදායක' : 'STUN Servers'}
+                  {lang === 'si' ? 'සෘජු ජාල සේවාදායක' : 'Connection Servers'}
                 </label>
                 <div className="row-wrap">
                   <button
@@ -745,7 +745,7 @@ const BodyDoublingPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
                     }
                     className="text-[11px] font-medium accent-text hover:underline"
                   >
-                    {lang === 'si' ? 'පොදු සෘජු සේවාදායක යොදන්න' : 'Apply Google + Cloudflare STUN'}
+                    {lang === 'si' ? 'පෙරනිමි සේවාදායක යොදන්න' : 'Use Default Servers'}
                   </button>
                   <button
                     type="button"
@@ -2175,11 +2175,11 @@ const BodyDoublingPanel: React.FC<{ ctx: ToolPluginContext }> = ({ ctx }) => {
               <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                 {bd.topology
                   ? lang === 'si'
-                    ? `සෘජු ${bd.topology.directPeerIds.length} · ජාලයේ ${bd.topology.roomPeerIds.length}`
-                    : `${bd.topology.directPeerIds.length} direct · ${bd.topology.roomPeerIds.length} in mesh`
+                    ? `සෘජු ${bd.topology.directPeerIds.length} · සම්බන්ධ ${bd.topology.roomPeerIds.length}`
+                    : `${bd.topology.directPeerIds.length} direct · ${bd.topology.roomPeerIds.length} connected`
                   : lang === 'si'
-                    ? 'ජාලය සූදානම් වෙමින්'
-                    : 'Mesh warming up'}
+                    ? 'සම්බන්ධ වෙමින්…'
+                    : 'Connecting…'}
               </span>
             </div>
             {bd.topology && (
