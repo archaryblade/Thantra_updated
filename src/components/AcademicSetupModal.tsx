@@ -266,14 +266,14 @@ export const AcademicSetupModal: React.FC<AcademicSetupModalProps> = ({
 
   const stepHeading =
     step === 1
-      ? isSi ? 'ඔබේ අධ්‍යයන ධාරාව, විෂයයන් සහ දෛනික කාල රාමුව සකසන්න' : 'Design Your Study Track, Subjects & Daily Window'
+      ? isSi ? 'ඔබේ අධ්‍යයන සැලසුම සකසන්න' : 'Set up your study plan'
       : step === 2
         ? isSchoolLevel
           ? isSi ? 'පාසල් වේලාවන් සහ සතිපතා පන්ති' : 'School Hours & Recurring Weekly Classes'
           : isSi ? 'දේශන, විද්‍යාගාර හා සතිපතා පන්ති' : 'Lectures, Labs & Recurring Weekly Classes'
         : step === 3
           ? isSi ? 'සුරැකි නිදහස් වේලාවන් හා විනෝදාංශ' : 'Protected Free Times & Personal Hobbies'
-          : isSi ? 'ශරීර පුහුණුව, ස්වයං-අනුගත හා සැලසුම් සාරාංශය' : 'Body Training, Auto-Adapt & Plan Summary';
+          : isSi ? 'රටාව සහ සාරාංශය' : 'Routine & summary';
 
   return (
     <div

@@ -2193,7 +2193,7 @@ export default function App() {
               className="inline-flex items-center gap-2 font-display text-sm font-semibold tracking-tight text-slate-900 dark:text-[#f4f4f5]"
             >
               <img
-                src="./assets/aistudio/logo_dfc8bc7e.png"
+                src="./logo.png"
                 alt={t('brand.full')}
                 className="h-5 w-5 shrink-0 rounded-sm object-contain"
               />
@@ -2269,7 +2269,7 @@ export default function App() {
                     className="flex min-w-0 items-center gap-2 text-left font-display text-sm font-semibold tracking-tight text-slate-900 transition-opacity hover:opacity-85 dark:text-[#f4f4f5]"
                   >
                     <img
-                      src="./assets/aistudio/logo_dfc8bc7e.png"
+                      src="./logo.png"
                       alt={t('brand.full')}
                       className="h-5 w-5 shrink-0 rounded-sm object-contain opacity-90"
                     />
@@ -2655,7 +2655,7 @@ export default function App() {
               className="inline-flex items-center gap-2 justify-self-start font-display text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
             >
               <img
-                src="./assets/aistudio/logo_dfc8bc7e.png"
+                src="./logo.png"
                 alt={t('brand.full')}
                 className="h-5 w-5 rounded-sm object-contain"
               />
@@ -2774,7 +2774,7 @@ export default function App() {
                 className="inline-flex items-center gap-2 justify-self-start font-display text-sm font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
               >
                 <img
-                  src="./assets/aistudio/logo_dfc8bc7e.png"
+                  src="./logo.png"
                   alt={t('brand.full')}
                   className="h-6 w-6 rounded-md object-contain"
                 />
@@ -2975,7 +2975,7 @@ export default function App() {
                 className="inline-flex items-center gap-2 font-display text-base font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
               >
                 <img
-                  src="./assets/aistudio/logo_dfc8bc7e.png"
+                  src="./logo.png"
                   alt={t('brand.full')}
                   className="h-5 w-5 shrink-0 rounded-sm object-contain"
                 />
@@ -3549,10 +3549,10 @@ export default function App() {
         >
           <span>{lang === 'si' ? 'නිර්මාණය' : 'Created by'}</span>
           <a
-            href="https://github.com/archaryblade/Tantra"
+            href="https://github.com/archaryblade/"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-semibold text-slate-800 underline decoration-slate-400/50 underline-offset-4 transition-colors hover:text-[var(--accent-primary)] hover:decoration-[var(--accent-primary)] dark:text-zinc-200"
+            className="font-medium text-slate-800 underline decoration-slate-400/50 underline-offset-4 transition-colors hover:text-[var(--accent-primary)] hover:decoration-[var(--accent-primary)] dark:text-zinc-200"
           >
             archaryblade
           </a>

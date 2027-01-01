@@ -1581,8 +1581,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             <Target className="accent-text h-4 w-4 shrink-0" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {isSi ? 'කාලරාමු සහ කාර්යසාධන පුහුණුකරු' : 'Timeline & Performance Coach'}
+                <h2 className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                  {isSi ? 'විභාග කාලරාමුව' : 'Exam timeline'}
                 </h2>
                 <span
                   className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold ${
@@ -2551,9 +2551,9 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             {/* Today's Priorities (Weak-20% + Top Priority Blocks) */}
             <div className="glass-panel notebook-card-lavender rounded-lg border border-slate-300/60 p-4 dark:border-white/10 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-300/60 pb-2 dark:border-white/10">
-                <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-800 dark:text-[#c4b5fd]">
+                <h3 className="flex items-center gap-2 text-xs font-medium text-slate-800 dark:text-[#c4b5fd]">
                   <Target className="h-3.5 w-3.5 text-[#a78bfa]" />
-                  <span>{isSi ? 'අද ප්‍රමුඛතා' : "Today's Priorities"}</span>
+                  <span>{isSi ? 'අද ප්‍රමුඛතා' : "Today's priorities"}</span>
                 </h3>
                 <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
                   {blocks.filter((b) => b.status === 'completed').length}/{blocks.length}
@@ -2578,8 +2578,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   <div className="space-y-3">
                     {weakItems.length > 0 && (
                       <div className="space-y-1">
-                        <div className="font-mono text-[10px] uppercase tracking-wider text-[#8b5cf6] dark:text-[#a78bfa]">
-                          {isSi ? 'දුර්වල-20% ඉලක්ක' : 'Weak-20% Focus'}
+                        <div className="text-[11px] font-medium text-[#8b5cf6] dark:text-[#a78bfa]">
+                          {isSi ? 'දුර්වල-20% ඉලක්ක' : 'Weak-20% focus'}
                         </div>
                         <div className="divide-y divide-slate-200/70 dark:divide-white/[0.07]">
                           {weakItems.map((wt) => (
@@ -2681,9 +2681,9 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             {/* Due Next (FSRS Due + Recent 48h Class Consolidations) */}
             <div className="glass-panel notebook-card-sage resize-y overflow-auto rounded-lg border border-slate-300/60 p-4 dark:border-white/10 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-300/60 pb-2 dark:border-white/10">
-                <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-800 dark:text-[#bef264]">
+                <h3 className="flex items-center gap-2 text-xs font-medium text-slate-800 dark:text-[#bef264]">
                   <ListChecks className="h-3.5 w-3.5 text-[#a3e635]" />
-                  <span>{isSi ? 'ඊළඟට නියමිත' : 'Due Next'}</span>
+                  <span>{isSi ? 'ඊළඟට නියමිත' : 'Due next'}</span>
                 </h3>
                 <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
                   {dueFsrsCards.length} FSRS · {recentClassConsolidations.length} {isSi ? 'පන්ති' : '48h'}
@@ -2770,8 +2770,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             {/* Ruled Notes / Mistakes */}
             <div className="glass-panel flex flex-1 flex-col rounded-lg border border-slate-300/60 p-4 dark:border-white/10 space-y-2">
               <div className="flex items-center justify-between border-b border-slate-300/60 pb-2 dark:border-white/10">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                  {isSi ? 'සටහන් / වැරදි' : 'Notes / Mistakes'}
+                <h3 className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                  {isSi ? 'සටහන් හා වැරදි' : 'Notes & mistakes'}
                 </h3>
                 <span className="font-mono text-[10px] tabular-nums text-slate-400">
                   {selectedDate}
@@ -2796,9 +2796,9 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             {/* Daily Goal */}
             <div className="glass-panel rounded-lg border border-slate-300/60 p-4 dark:border-white/10 space-y-2">
               <div className="flex items-center justify-between border-b border-slate-300/60 pb-2 dark:border-white/10">
-                <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                <h3 className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
                   <Calendar className="h-3.5 w-3.5 text-[#a78bfa]" />
-                  <span>{isSi ? 'දෛනික ඉලක්කය' : 'Daily Goal'}</span>
+                  <span>{isSi ? 'දෛනික ඉලක්කය' : 'Daily goal'}</span>
                 </h3>
                 <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
                   {formatClockTime(prefSleep, clockFmt, lang)} {isSi ? 'නින්ද' : 'cutoff'}
@@ -2820,7 +2820,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             {/* Clean Schedule */}
             <div className="glass-panel flex-1 rounded-lg border border-slate-300/60 p-4 dark:border-white/10 space-y-2.5">
               <div className="flex items-center justify-between border-b border-slate-300/60 pb-2 dark:border-white/10">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                <h3 className="text-xs font-medium text-slate-700 dark:text-slate-200">
                   {isSi ? 'කාලසටහන' : 'Schedule'}
                 </h3>
                 <button
@@ -2981,10 +2981,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               return (
                 <div className="glass-panel notebook-card-sage rounded-lg border border-slate-300/60 p-4 dark:border-white/10 space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-300/60 pb-2 dark:border-white/10">
-                    <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-800 dark:text-[#bef264]">
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-slate-800 dark:text-[#bef264]">
                       <Coffee className="h-3.5 w-3.5 text-[#a3e635]" />
                       {trainingEnabled
-                        ? isSi ? 'විවේක හා පුහුණුව' : 'Breaks & vtaper'
+                        ? isSi ? 'විවේක හා පුහුණුව' : 'Breaks & training'
                         : isSi ? 'විවේක ලක්ෂ්‍ය' : 'Breaks'}
                     </span>
                     <div className="flex items-center gap-1">
@@ -3079,9 +3079,9 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
           {/* Column 3: Hour × 10-Min Precision Grid (05–23 × 10 | 20 | 30 | 40 | 50 | 60) */}
           <div className="glass-panel flex flex-col rounded-lg border border-slate-300/60 p-4 dark:border-white/10 lg:col-span-4 space-y-2.5">
             <div className="flex items-center justify-between border-b border-slate-300/60 pb-2 dark:border-white/10">
-              <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              <h3 className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
                 <Clock className="h-3.5 w-3.5 text-[#a78bfa]" />
-                <span>{isSi ? 'පැය × මිනිත්තු 10 ජාලය' : 'Hour × 10-Min Grid'}</span>
+                <span>{isSi ? 'දෛනික ජාලය' : 'Daily grid'}</span>
               </h3>
               <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
                 10m / col
@@ -4374,9 +4374,9 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               const maxPillar = Math.max(1, ...matrixRows.map((r) => r[1]));
               return (
               <div className="mt-4 border-t border-slate-200/60 pt-3 dark:border-white/10">
-                <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <span>{isSi ? 'තිත් අනුපාත සටහන' : 'Telemetry Matrix'}</span>
-                  <span className="tabular-nums">{breakdown.totalMin}{minUnit}</span>
+                <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  <span>{isSi ? 'විෂය බෙදීම' : 'Subject breakdown'}</span>
+                  <span className="font-mono tabular-nums">{breakdown.totalMin}{minUnit}</span>
                 </div>
                 <div
                   className="grid gap-2"
@@ -4450,11 +4450,11 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             </AppCollapsibleSection>
           </MagicCard>
 
-          {/* Daily Cut & Overload Check-In */}
+          {/* Daily training check-in */}
           <MagicCard className="rounded-2xl p-5">
             <AppCollapsibleSection
               sectionKey="planner_body_checkin"
-              title={isSi ? 'දෛනික Cut & Overload පිරික්සුම' : 'Daily Cut & Overload Check-In'}
+              title={isSi ? 'දෛනික පුහුණු සටහන' : 'Daily training check-in'}
               icon={<Dumbbell className="accent-text h-4 w-4 shrink-0" />}
               lang={lang}
               className="border-0 bg-transparent p-0 shadow-none"
@@ -4483,7 +4483,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     : 'border-slate-300/60 bg-white/50 text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
                 }`}
               >
-                <span className="truncate">{isSi ? 'කැලරි අඩු ඉලක්කය' : 'Calorie Deficit Hit'}</span>
+                <span className="truncate">{isSi ? 'පෝෂණ ඉලක්කය' : 'Nutrition target'}</span>
                 {bodyCheckInEval.calorieDeficitHit && <Check className="h-3.5 w-3.5 shrink-0" />}
               </button>
 
@@ -5019,7 +5019,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
           document.body
         )}
 
-      {/* 3-Tap Daily Cut & Overload Check-In Modal (Post-Workout) */}
+      {/* Daily training check-in modal */}
       {fitnessGateOpen &&
         typeof document !== 'undefined' &&
         createPortal(
@@ -5027,14 +5027,18 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             <div className="glass-panel w-full max-w-sm rounded-2xl border border-slate-300/60 p-5 shadow-2xl dark:border-white/15">
               <div className="flex items-center gap-2">
                 <Dumbbell className="accent-text h-5 w-5" />
-                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                  {isSi ? 'දෛනික Cut & Overload සටහන' : 'Daily Cut & Overload Check-In'}
+                <h3 className="text-base font-medium text-slate-900 dark:text-slate-100">
+                  {isSi ? 'දෛනික පුහුණු සටහන' : 'Daily training check-in'}
                 </h3>
               </div>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {isSi
-                  ? `ප්‍රෝටීන් ඉලක්කය: ${Math.round(1.6 * Math.max(35, Number(fitWeight) || 68))}g (1.6g/kg)`
-                  : `Protein target: ${Math.round(1.6 * Math.max(35, Number(fitWeight) || 68))}g (1.6g × ${Math.max(35, Number(fitWeight) || 68)}kg)`}
+                {Number(fitWeight) > 0
+                  ? isSi
+                    ? `ප්‍රෝටීන් ඉලක්කය: ${Math.round(1.6 * Math.max(35, Number(fitWeight)))}g (1.6g/kg)`
+                    : `Protein target: ${Math.round(1.6 * Math.max(35, Number(fitWeight)))}g (1.6g × ${Math.max(35, Number(fitWeight))}kg)`
+                  : isSi
+                    ? 'ඔබේ බර ඇතුළත් කර විකල්ප ප්‍රෝටීන් ඉලක්කය බලන්න'
+                    : 'Enter your weight to calculate an optional protein target'}
               </p>
 
               <div className="mt-4 space-y-3 text-xs">
@@ -5048,7 +5052,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         : 'glass-subtle text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    {isSi ? 'කැලරි අඩු කිරීම' : 'Calorie Deficit'}: {fitDeficit ? 'Yes ✓' : 'No'}
+                    {isSi ? 'පෝෂණ ඉලක්කය' : 'Nutrition target'}: {fitDeficit ? 'Yes ✓' : 'No'}
                   </button>
                   <button
                     type="button"

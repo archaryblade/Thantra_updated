@@ -669,7 +669,7 @@ export const AccountBar: React.FC<AccountBarProps> = ({
                   type="text"
                   value={draftName}
                   onChange={(e) => setDraftName(e.target.value)}
-                  placeholder={isSi ? 'උදා: කසුන් පෙරේරා' : 'e.g., Kasun Perera'}
+                  placeholder={isSi ? 'උදා: ඔබේ නම' : 'e.g., Your name'}
                   className="mt-1 w-full rounded-lg border border-slate-300/70 px-2.5 py-1.5 text-xs text-slate-900 focus:border-[var(--accent-primary)] focus:outline-none dark:border-white/15 dark:text-slate-100"
                 />
               </label>
@@ -682,7 +682,7 @@ export const AccountBar: React.FC<AccountBarProps> = ({
                   step="0.5"
                   value={draftWeight}
                   onChange={(e) => setDraftWeight(e.target.value)}
-                  placeholder="68"
+                  placeholder="kg"
                   className="mt-1 w-full rounded-lg border border-slate-300/70 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-[var(--accent-primary)] focus:outline-none dark:border-white/15 dark:text-slate-100"
                 />
               </label>

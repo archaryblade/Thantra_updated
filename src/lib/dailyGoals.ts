@@ -365,7 +365,7 @@ export const DAILY_GOAL_PACKS: DailyGoalTemplate[] = [
     categoryLabelSi: 'ශාරීරික සුවතා',
     titleEn: 'Complete today’s strength / cardio block with progressive effort & clean form',
     titleSi: 'නිවැරදි ඉරියව්වෙන් අද දින ව්‍යායාම හෝ ශක්ති සැසිය සම්පූර්ණ කරන්න',
-    keywords: ['fitness', 'workout', 'gym', 'vtaper', 'run', 'cardio', 'exercise', 'pushup', 'health', 'ව්‍යායාම'],
+    keywords: ['fitness', 'workout', 'gym', 'run', 'cardio', 'exercise', 'pushup', 'health', 'ව්‍යායාම'],
     xpReward: 130,
   },
   {

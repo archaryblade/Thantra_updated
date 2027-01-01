@@ -424,7 +424,6 @@ const HOBBY_SI: Record<string, string> = {
 const SIMPLE_BLOCK_SI: Record<string, string> = {
   'wake up & morning exercise (30 min)': 'අවදි වීම සහ උදෑසන ව්‍යායාම (මිනිත්තු 30)',
   'morning cardio & mobility (30 min)': 'උදෑසන හෘද ව්‍යායාම සහ නම්‍යශීලී පුහුණුව (මිනිත්තු 30)',
-  'calisthenics & v-taper session': 'ශරීර බර සහ ශක්ති පුහුණු සැසිය',
   'calisthenics & strength session': 'ශරීර බර සහ ශක්ති පුහුණු සැසිය',
   'gym strength & hypertrophy': 'ශරීර සුවතා මධ්‍යස්ථාන ශක්ති පුහුණුව',
   'cardio / endurance run': 'දිවීමේ හා විඳදරාගැනීමේ පුහුණුව',
@@ -438,7 +437,6 @@ const SIMPLE_BLOCK_SI: Record<string, string> = {
   'timed combined maths full past paper': 'කාලගණන සංයුක්ත ගණිතය සම්පූර්ණ පසුගිය ප්‍රශ්න පත්‍රය',
   'hardcore drill: combined maths past paper': 'දැඩි පුහුණුව: සංයුක්ත ගණිතය පසුගිය ප්‍රශ්න පත්‍රය',
   'g.c.e. a/l final examination': 'අ.පො.ස. උසස් පෙළ අවසාන විභාගය',
-  'g.c.e. a/l final examination — island 1st': 'අ.පො.ස. උසස් පෙළ අවසාන විභාගය',
   'inorganic chemistry part 1': 'අකාබනික රසායනය (පළමු කොටස)',
   'chem 06: s block elements': 'රසායන 06: එස් ගොනුවේ මූලද්‍රව්‍ය',
   'maths class revision': 'ගණිත පන්ති පුනරීක්ෂණය',
@@ -456,10 +454,7 @@ export function translateBlockTitle(
 ): string {
   if (!rawTitle) return '';
   if (lang !== 'si') {
-    // Keep English clean: strip legacy "— ISLAND 1ST" or duplicate parenthetical Sinhala/V-Taper if needed
     return rawTitle
-      .replace(/\s*—\s*ISLAND 1ST$/i, '')
-      .replace(/Calisthenics & V-Taper Session/g, 'Calisthenics & Strength Session')
       .replace(/\s*\([\u0D80-\u0DFF\s]+\)\s*$/u, '')
       .trim();
   }

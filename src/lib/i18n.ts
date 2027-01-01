@@ -193,7 +193,7 @@ const EN = {
   'rank.contender': 'Gold Contender',
   'rank.scholar': 'Platinum Strategist',
   'rank.elite': 'Diamond Tactician',
-  'rank.island_first': 'Island First Sovereign',
+  'rank.island_first': 'Top Scholar',
 
   // Tool Names & Descriptions
   'tools.sidebarTitle': 'Study Tools',
@@ -321,8 +321,8 @@ const EN = {
   'marks.markTheory': 'Mark Theory Complete',
 
   // Progress View
-  'progress.title': 'Academic Progress & Archive',
-  'progress.subtitle': 'Past papers from 1970 to 2026, daily paper tracking, term tests, and discipline analytics.',
+  'progress.title': 'Progress',
+  'progress.subtitle': 'Past papers, daily tracking, term tests, and study logs',
   'progress.eraSelector': 'Paper Era',
   'progress.eraClassic': 'Classic (2015–2026)',
   'progress.eraModern': 'Classic (2015–2026)',
@@ -509,7 +509,7 @@ const EN = {
   'lab.readingsTable': 'Observation & Readings Table',
   'lab.graphPlotter': 'Best-Fit Graph & Error Analysis',
   'lab.theoryEquations': 'Theory & Governing Equations',
-  'lab.precautions': 'Apparatus & Precautions',
+  'lab.precautions': 'Precautions',
   'lab.prePostQuestions': 'Pre-Lab & Post-Lab Questions',
   'lab.showAnswer': 'Reveal Answer',
   'lab.hideAnswer': 'Hide Answer',
@@ -799,7 +799,7 @@ const SI: Record<I18nKey, string> = {
   'rank.contender': 'රන් තරඟකරුවා',
   'rank.scholar': 'ප්ලැටිනම් උපායශීලියා',
   'rank.elite': 'දියමන්ති විශේෂඥයා',
-  'rank.island_first': 'දිවයිනේ ප්‍රථමයා',
+  'rank.island_first': 'විශිෂ්ටතම ශිෂ්‍යයා',
 
   // Tool Names & Descriptions
   'tools.sidebarTitle': 'අධ්‍යයන මෙවලම්',
@@ -927,8 +927,8 @@ const SI: Record<I18nKey, string> = {
   'marks.markTheory': 'සිද්ධාන්ත අවසන් ලෙස සලකුණු කරන්න',
 
   // Progress View
-  'progress.title': 'අධ්‍යයන ප්‍රගතිය හා ලේඛනාගාරය',
-  'progress.subtitle': '1970 සිට 2026 දක්වා පසුගිය ප්‍රශ්න පත්‍ර, දෛනික ප්‍රශ්න පත්‍ර වාර්තා, වාර විභාග හා විනය විශ්ලේෂණය.',
+  'progress.title': 'ප්‍රගතිය',
+  'progress.subtitle': '1970 සිට 2026 දක්වා පසුගිය ප්‍රශ්න පත්‍ර, දෛනික ප්‍රශ්න පත්‍ර වාර්තා, වාර විභාග හා විනය විශ්ලේෂණය',
   'progress.eraSelector': 'ප්‍රශ්න පත්‍ර යුගය',
   'progress.eraClassic': 'සම්භාව්‍ය (2015–2026)',
   'progress.eraModern': 'සම්භාව්‍ය (2015–2026)',
@@ -1115,7 +1115,7 @@ const SI: Record<I18nKey, string> = {
   'lab.readingsTable': 'නිරීක්ෂණ හා පාඨාංක වගුව',
   'lab.graphPlotter': 'ප්‍රස්තාරය හා දෝෂ විශ්ලේෂණය',
   'lab.theoryEquations': 'සිද්ධාන්ත හා සමීකරණ',
-  'lab.precautions': 'උපකරණ හා ආරක්ෂිත පූර්වාරක්ෂාවන්',
+  'lab.precautions': 'ආරක්ෂිත පූර්වාරක්ෂාවන්',
   'lab.prePostQuestions': 'පූර්ව හා පසු විද්‍යාගාර ප්‍රශ්න',
   'lab.showAnswer': 'පිළිතුර පෙන්වන්න',
   'lab.hideAnswer': 'පිළිතුර සඟවන්න',

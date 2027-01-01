@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>WASM Doom — One-Time Chamber</title>
+    <title>Freedoom Phase 1</title>
     <style>
       * {
         box-sizing: border-box;
@@ -15,9 +15,10 @@
         width: 100%;
         height: 100%;
         background: #000;
-        color: #e2e8f0;
+        color: #e4e4e7;
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         overflow: hidden;
+        user-select: none;
       }
       .stage {
         position: relative;
@@ -28,7 +29,7 @@
         justify-content: center;
         background: #000;
       }
-      #doom-canvas {
+      #canvas {
         width: 100%;
         height: 100%;
         max-width: 100%;
@@ -46,9 +47,10 @@
         align-items: center;
         justify-content: center;
         background: #000;
-        color: #cbd5e1;
+        color: #a1a1aa;
         font-size: 12px;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.02em;
+        z-index: 5;
       }
       #doom-overlay[hidden] {
         display: none;
@@ -57,8 +59,8 @@
   </head>
   <body>
     <div class="stage">
-      <canvas id="doom-canvas" width="640" height="400" tabindex="0"></canvas>
-      <div id="doom-overlay">Booting doom.wasm...</div>
+      <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="0"></canvas>
+      <div id="doom-overlay">Loading Freedoom Phase 1</div>
     </div>
     <script src="./doom-player.js"></script>
   </body>

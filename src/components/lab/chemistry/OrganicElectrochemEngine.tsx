@@ -574,8 +574,8 @@ export const OrganicElectrochemEngine: React.FC<SimEngineProps> = ({
 
           {item.smiles && (
             <div className="flex flex-col items-center justify-center rounded-lg border border-slate-800 bg-slate-900/75 p-2.5 md:col-span-4">
-              <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                {isSi ? 'අණුක ව්‍යුහය' : '2D Skeletal Formula'}
+              <div className="mb-1 text-[11px] font-medium text-slate-400">
+                {isSi ? 'අණුක ව්‍යුහය' : '2D skeletal formula'}
               </div>
               <SmilesStructure smiles={item.smiles} label={shownSub} width={145} height={95} />
             </div>

@@ -20,6 +20,7 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
   const lastEscAtRef = useRef(0);
 
   useEffect(() => {
+    if (!ready) return;
     iframeRef.current?.contentWindow?.postMessage(
       { type: 'thantra-doom-audio', muted },
       window.location.origin
@@ -33,7 +34,14 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
       if (!payload) return;
       if (payload.type === 'thantra-doom-ready') {
         setReady(true);
-        iframeRef.current?.contentWindow?.focus();
+        iframeRef.current?.contentWindow?.postMessage(
+          { type: 'thantra-doom-audio', muted },
+          window.location.origin
+        );
+        iframeRef.current?.contentWindow?.postMessage(
+          { type: 'thantra-doom-focus' },
+          window.location.origin
+        );
       } else if (payload.type === 'thantra-doom-escape-arm') {
         setEscapeArmed(true);
       } else if (payload.type === 'thantra-doom-exit') {
@@ -42,7 +50,7 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [onClose]);
+  }, [muted, onClose]);
 
   useEffect(() => {
     if (!escapeArmed) return;
@@ -53,6 +61,7 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      e.stopPropagation();
       const now = Date.now();
       if (now - lastEscAtRef.current <= 1500) {
         onClose();
@@ -67,39 +76,39 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-3 backdrop-blur-md sm:p-6"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-3 backdrop-blur-sm sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={
         isSi
           ? 'පර්යේෂණාත්මක ස්විචයේ රහස් මැද කොටස'
-          : 'Secret middle notch of the Experimental toggle'
+          : 'Freedoom Phase 1'
       }
     >
-      <div className="flex h-[min(88vh,740px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-amber-500/35 bg-[#07080d] text-slate-100 shadow-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/20 bg-gradient-to-r from-[#1c150c] via-[#13141c] to-[#171217] px-4 py-2.5">
+      <div className="flex h-[min(88vh,740px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0f0f10] text-[#ededed] shadow-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#19191b] px-4 py-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-400">
-              <Flame className="h-4 w-4" />
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-amber-400">
+              <Flame className="h-4 w-4" strokeWidth={1.5} />
             </span>
             <div className="min-w-0">
-              <h2 className="truncate font-display text-sm font-bold tracking-tight text-amber-100">
+              <h2 className="truncate font-display text-sm font-medium tracking-tight text-[#ededed]">
                 {isSi
-                  ? 'පර්යේෂණාත්මක ස්විචයේ රහස් මැද කොටස ඔබ සොයාගත්තා!'
-                  : 'You found the secret middle notch of the Experimental toggle!'}
+                  ? 'පර්යේෂණාත්මක ස්විචයේ රහස් මැද ස්ථානය'
+                  : 'Secret middle notch · Freedoom Phase 1'}
               </h2>
-              <p className="truncate text-[11px] text-amber-200/75">
+              <p className="truncate text-[11px] text-[#a1a1a6]">
                 {escapeArmed
                   ? isSi
-                    ? 'පිටවීමට නැවත Esc ඔබන්න...'
-                    : 'Press Esc again to exit and seal permanently...'
+                    ? 'පිටවීමට නැවත Esc ඔබන්න'
+                    : 'Press Esc again to close and lock'
                   : ready
                     ? isSi
-                      ? 'එක් වරක් පමණක් ක්‍රියාත්මක වන WebAssembly Doom · මවුසය සඳහා තිරය ක්ලික් කරන්න · WASD / Arrows · Ctrl හෝ Click වෙඩි · Space දොරවල් · Esc×2 පිටවීම'
-                      : 'One-time offline WebAssembly Doom · Click stage for mouse look · WASD / Arrows · Ctrl or Click fire · Space open · Esc exit'
+                      ? 'නොබැඳි Freedoom Phase 1 · මවුසය සඳහා තිරය ක්ලික් කරන්න · WASD / ඊතල · Ctrl හෝ Click වෙඩි · Space දොරවල් · Esc×2 පිටවීම'
+                      : 'Offline Freedoom Phase 1 · Click stage for mouse look · WASD / Arrows · Ctrl or Click fire · Space open · Esc twice to exit'
                     : isSi
-                      ? 'WebAssembly Doom එන්ජිම ආරම්භ වෙමින් පවතී...'
-                      : 'Booting standalone offline WebAssembly Doom...'}
+                      ? 'නොබැඳි Freedoom Phase 1 ආරම්භ වෙමින් පවතී'
+                      : 'Loading offline Freedoom Phase 1'}
               </p>
             </div>
           </div>
@@ -107,14 +116,20 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() => setMuted((prev) => !prev)}
+              onClick={() => {
+                setMuted((prev) => !prev);
+                iframeRef.current?.contentWindow?.postMessage(
+                  { type: 'thantra-doom-focus' },
+                  window.location.origin
+                );
+              }}
               aria-pressed={!muted}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/10 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#ededed] transition-colors hover:bg-white/10 whitespace-nowrap"
             >
               {muted ? (
-                <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                <VolumeX className="h-3.5 w-3.5 text-[#85858b]" strokeWidth={1.5} />
               ) : (
-                <Volume2 className="h-3.5 w-3.5 text-amber-300" />
+                <Volume2 className="h-3.5 w-3.5 text-amber-400" strokeWidth={1.5} />
               )}
               <span>{muted ? (isSi ? 'නිහඬයි' : 'Muted') : isSi ? 'ශබ්දය' : 'Audio'}</span>
             </button>
@@ -122,9 +137,9 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-rose-500 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#e5484d] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#dc2626] whitespace-nowrap"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" strokeWidth={1.5} />
               <span>{isSi ? 'වසන්න' : 'Close'}</span>
             </button>
           </div>
@@ -134,7 +149,7 @@ export const DoomEasterEggModal: React.FC<DoomEasterEggModalProps> = ({
           <iframe
             ref={iframeRef}
             src="/doom/doom-player.html"
-            title="WebAssembly Doom"
+            title="Freedoom Phase 1"
             className="h-full w-full border-0"
             allow="autoplay"
           />

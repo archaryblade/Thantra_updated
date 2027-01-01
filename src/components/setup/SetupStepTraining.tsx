@@ -107,7 +107,7 @@ export const SetupStepTraining: React.FC<SetupStepTrainingProps> = ({
       <div>
         <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
           <Dumbbell className="accent-text h-3.5 w-3.5" />
-          <span>{isSi ? 'ශරීර පුහුණුව හා යෝග්‍යතා රටාව' : 'Body Training & Fitness Routine'}</span>
+          <span>{isSi ? 'විකල්ප ව්‍යායාම රටාව (මූලික සැකිල්ල)' : 'Optional exercise routine (starter template)'}</span>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {(Object.keys(TRAINING_PRESETS) as BodyTrainingStyle[]).map((styleKey) => {
@@ -119,7 +119,7 @@ export const SetupStepTraining: React.FC<SetupStepTrainingProps> = ({
                 key={styleKey}
                 type="button"
                 onClick={() => handleSelectTrainingStyle(styleKey)}
-                className={`rounded-xl border p-3 text-left transition-all ${
+                className={`rounded-xl border p-3 text-left transition-colors ${
                   active
                     ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] shadow-sm'
                     : 'glass-subtle hover:brightness-110'

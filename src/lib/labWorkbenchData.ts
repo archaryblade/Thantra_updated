@@ -263,8 +263,8 @@ function inferSpecDetails(raw: string): { spec: string; specSi: string; role: st
     };
   }
   return {
-    spec: 'Calibrated Bench Component · Ready',
-    specSi: 'ක්‍රමාංකිත විද්‍යාගාර උපාංගය · සූදානම්',
+    spec: 'Calibrated Bench Component',
+    specSi: 'ක්‍රමාංකිත විද්‍යාගාර උපාංගය',
     role: 'Mounted cleanly on the bench for direct interactive control and capture.',
     roleSi: 'සෘජු පාලනය සහ පාඨාංක සටහන් කිරීම සඳහා මේසය මත සූදානම් කර ඇත.',
   };

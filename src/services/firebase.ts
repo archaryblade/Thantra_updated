@@ -55,7 +55,7 @@ function initFirebaseServices(): { app: FirebaseApp; db: Firestore; auth: Auth }
     try {
       firestoreInstance = initializeFirestore(
         appInstance,
-        { experimentalForceLongPolling: true },
+        { experimentalAutoDetectLongPolling: true },
         firebaseConfig.firestoreDatabaseId
       );
     } catch {
@@ -87,8 +87,6 @@ export async function testConnection(): Promise<void> {
   }
 }
 
-void testConnection();
-
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
@@ -112,8 +110,8 @@ export function handleFirestoreError(
     operationType,
     path,
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  console.error('Firestore Error:', operationType, path ?? '-', errInfo.error);
+  throw new Error(errInfo.error);
 }
 
 export async function signInWithGooglePopup(): Promise<User | null> {

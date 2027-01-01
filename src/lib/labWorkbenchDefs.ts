@@ -533,15 +533,15 @@ export function getWorkbenchDef(practical: LabPractical): WorkbenchDefinition {
   const totalApparatus = baseDef.apparatus.length;
   const assembleStep: WorkbenchStepDef = {
     id: 'assemble_apparatus',
-    title: 'Place Apparatus on the Bench',
-    titleSi: 'මේසය මත උපකරණ සකසන්න',
+    title: 'Inspect Calibrated Bench Setup',
+    titleSi: 'ක්‍රමාංකිත මේස සැකසුම පරීක්ෂා කරන්න',
     instruction:
-      'Click or drag each apparatus item from the left Apparatus Box into its bench slot (or click Place All).',
+      'The apparatus is pre-rigged on the live bench. Expand Apparatus in the toolbar above to inspect specifications and roles before taking readings.',
     instructionSi:
-      'වම් පස උපකරණ පෙට්ටියෙන් එක් එක් උපකරණය මේසයේ අදාළ ස්ථානයට අදින්න හෝ ක්ලික් කරන්න (නැතහොත් සියල්ල තබන්න ඔබන්න).',
-    why: 'Identifying and placing each instrument before taking readings mirrors real lab bench preparation and prevents missing equipment.',
+      'උපකරණ සජීවී මේසය මත කල්තියා සකසා ඇත. පාඨාංක ගැනීමට පෙර පිරිවිතර සහ කාර්යභාරය බැලීමට ඉහළ උපකරණ බොත්තම විවෘත කරන්න.',
+    why: 'Verifying instrument ranges, least counts, and calibration before measuring prevents systematic errors in experimental data.',
     whySi:
-      'මිනුම් ගැනීමට පෙර සෑම උපකරණයක්ම හඳුනාගෙන මේසය මත සැකසීම සැබෑ විද්‍යාගාර සූදානම තහවුරු කරයි.',
+      'මිනුම් ගැනීමට පෙර උපකරණවල පරාස, අවම මිනුම සහ ක්‍රමාංකනය පරීක්ෂා කිරීම ක්‍රමවත් දෝෂ වළක්වා ගැනීමට උපකාරී වේ.',
     highlightControl: 'apparatus',
     done: (ctx) => ctx.state.placedIds.length >= totalApparatus,
   };

@@ -2412,20 +2412,20 @@ export function computeWeightPlateauDiagnostic(
   const needsSundayCheck = isSunday ? latestDate !== referenceDayKey : daysSinceWeight >= 7;
 
   const noteEn = plateauFlagged
-    ? `${deficitDays14d} deficit days logged with zero drop (${weightDelta14dKg! >= 0 ? `+${weightDelta14dKg}` : weightDelta14dKg} kg) — verify food tracking accuracy or lower intake by ~150 kcal.`
+    ? `${deficitDays14d} logged days with no weight change (${weightDelta14dKg! >= 0 ? `+${weightDelta14dKg}` : weightDelta14dKg} kg)`
     : needsSundayCheck
-      ? 'Sunday weekly weigh-in due — log morning fasted weight (kg) to verify fat-loss trend.'
+      ? 'Log an optional weekly weigh-in (kg)'
       : latestWeightKg !== null
-        ? `Latest logged: ${latestWeightKg} kg${weightDelta14dKg !== null ? ` (${weightDelta14dKg >= 0 ? '+' : ''}${weightDelta14dKg} kg over recent logs)` : ''}.`
-        : 'Log weekly Sunday morning weight (kg) to calibrate calorie deficit.';
+        ? `Latest logged: ${latestWeightKg} kg${weightDelta14dKg !== null ? ` (${weightDelta14dKg >= 0 ? '+' : ''}${weightDelta14dKg} kg vs prior logs)` : ''}`
+        : 'Log an optional weekly weigh-in (kg)';
 
   const noteSi = plateauFlagged
-    ? `කැලරි අඩු දින ${deficitDays14d} ක් සමඟ බර අඩු නොවීය (${weightDelta14dKg! >= 0 ? `+${weightDelta14dKg}` : weightDelta14dKg} kg) — ආහාර ගණනය පරීක්ෂා කර ~150 kcal කපා හරින්න.`
+    ? `සටහන් කළ දින ${deficitDays14d} කින් පසු බර වෙනසක් නැත (${weightDelta14dKg! >= 0 ? `+${weightDelta14dKg}` : weightDelta14dKg} kg)`
     : needsSundayCheck
-      ? 'ඉරිදා සතිපතා බර පරීක්ෂාව — ප්‍රගතිය තහවුරු කිරීමට උදෑසන බර (kg) සටහන් කරන්න.'
+      ? 'අවශ්‍ය නම් සතිපතා බර (kg) සටහන් කරන්න'
       : latestWeightKg !== null
-        ? `අවසන් බර: ${latestWeightKg} kg${weightDelta14dKg !== null ? ` (වෙනස ${weightDelta14dKg >= 0 ? '+' : ''}${weightDelta14dKg} kg)` : ''}.`
-        : 'සතිපතා ඉරිදා උදෑසන බර (kg) සටහන් කරන්න.';
+        ? `අවසන් බර: ${latestWeightKg} kg${weightDelta14dKg !== null ? ` (වෙනස ${weightDelta14dKg >= 0 ? '+' : ''}${weightDelta14dKg} kg)` : ''}`
+        : 'අවශ්‍ය නම් සතිපතා බර (kg) සටහන් කරන්න';
 
   return {
     latestWeightKg,

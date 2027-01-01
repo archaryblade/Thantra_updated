@@ -1,25 +1,63 @@
 (() => {
-  const DOOM_WIDTH = 640;
-  const DOOM_HEIGHT = 400;
-  const KEY_FIRE = 0x9d;
-  const KEY_LEFT = 0xac;
-  const KEY_RIGHT = 0xae;
-  const KEY_ESCAPE = 27;
-
-  const canvas = document.getElementById('doom-canvas');
+  const canvas = document.getElementById('canvas');
   const overlayEl = document.getElementById('doom-overlay');
-  const ctx = canvas ? canvas.getContext('2d', { alpha: false }) : null;
 
-  let memory = new WebAssembly.Memory({ initial: 108 });
-  let exportsRef = null;
-  let rafId = 0;
-  let stopped = false;
-  let lastStepAt = 0;
-  let lastEscAt = 0;
-  let turnReleaseTimer = 0;
-  let activeTurnKey = 0;
-  let imageData = ctx ? ctx.createImageData(DOOM_WIDTH, DOOM_HEIGHT) : null;
-  const pressedDoomKeys = new Set();
+  let audioMuted = true;
+  const masterGains = [];
+  const audioContexts = [];
+
+  // Install mute-locked WebAudio proxy before websockets-doom.js initializes SDL2 audio.
+  const NativeAudioContext = window.AudioContext || window.webkitAudioContext;
+  if (NativeAudioContext && !window.__thantraAudioPatched) {
+    window.__thantraAudioPatched = true;
+    const WrappedAudioContext = function (...args) {
+      const ctx = new NativeAudioContext(...args);
+      audioContexts.push(ctx);
+      try {
+        const gain = ctx.createGain();
+        gain.gain.value = audioMuted ? 0 : 0.75;
+        gain.connect(ctx.destination);
+        masterGains.push({ ctx, gain });
+        Object.defineProperty(ctx, 'destination', {
+          configurable: true,
+          get() {
+            return gain;
+          },
+        });
+      } catch {
+        // Fallback: control context suspend/resume directly
+      }
+      if (audioMuted && typeof ctx.suspend === 'function') {
+        void ctx.suspend().catch(() => {});
+      }
+      return ctx;
+    };
+    WrappedAudioContext.prototype = NativeAudioContext.prototype;
+    if (window.AudioContext) window.AudioContext = WrappedAudioContext;
+    if (window.webkitAudioContext) window.webkitAudioContext = WrappedAudioContext;
+  }
+
+  function applyAudioMuteState(nextMuted) {
+    audioMuted = Boolean(nextMuted);
+    for (const entry of masterGains) {
+      try {
+        entry.gain.gain.setValueAtTime(audioMuted ? 0 : 0.75, entry.ctx.currentTime);
+      } catch {
+        entry.gain.gain.value = audioMuted ? 0 : 0.75;
+      }
+    }
+    for (const ctx of audioContexts) {
+      try {
+        if (audioMuted) {
+          if (ctx.state === 'running') void ctx.suspend().catch(() => {});
+        } else if (ctx.state === 'suspended') {
+          void ctx.resume().catch(() => {});
+        }
+      } catch {
+        // Ignore AudioContext state errors
+      }
+    }
+  }
 
   function setStatus(text) {
     if (overlayEl && !overlayEl.hidden) {
@@ -27,311 +65,166 @@
     }
   }
 
-  function decodeString(ptr, len) {
-    if (!memory || !len) return '';
-    try {
-      const bytes = new Uint8Array(memory.buffer, ptr, len);
-      return new TextDecoder('utf-8').decode(bytes);
-    } catch {
-      return '';
-    }
-  }
-
-  function doomKeyCodeFromEvent(e) {
-    const k = e.key;
-    switch (k) {
-      case 'ArrowLeft':
-        return KEY_LEFT;
-      case 'ArrowUp':
-        return 0xad;
-      case 'ArrowRight':
-        return KEY_RIGHT;
-      case 'ArrowDown':
-        return 0xaf;
-      case 'w':
-      case 'W':
-        return 0xad;
-      case 's':
-      case 'S':
-        return 0xaf;
-      case 'a':
-      case 'A':
-        return KEY_LEFT;
-      case 'd':
-      case 'D':
-        return KEY_RIGHT;
-      case 'Enter':
-        return 13;
-      case 'Escape':
-        return KEY_ESCAPE;
-      case ' ':
-      case 'Spacebar':
-        return 32;
-      case 'Control':
-        return KEY_FIRE;
-      case 'Shift':
-        return 0xb6;
-      case 'Alt':
-        return 0xb8;
-      case 'Tab':
-        return 9;
-      case 'Backspace':
-        return 127;
-      default: {
-        if (k && k.length === 1) {
-          return k.toLowerCase().charCodeAt(0);
-        }
-        return 0;
+  async function decompressIfGzip(buf) {
+    const u8 = new Uint8Array(buf);
+    if (u8.length >= 2 && u8[0] === 0x1f && u8[1] === 0x8b) {
+      if (typeof DecompressionStream !== 'function') {
+        throw new Error('DecompressionStream("gzip") is unavailable in this browser');
       }
+      const stream = new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const rawBuf = await new Response(stream).arrayBuffer();
+      return new Uint8Array(rawBuf);
     }
+    return u8;
   }
 
-  function sendKey(type, doomKey) {
-    if (!exportsRef || typeof exportsRef.add_browser_event !== 'function' || !doomKey) return;
-    try {
-      exportsRef.add_browser_event(type, doomKey);
-    } catch {
-      // Ignore input event errors if engine halted
-    }
+  // Reliable two-Escape exit with pointerlockchange tracking (prevents 3-Esc quirk).
+  let lastEscAt = 0;
+  let wasPointerLocked = false;
+  let lastPointerUnlockAt = 0;
+
+  function armEscape() {
+    lastEscAt = Date.now();
+    window.parent?.postMessage({ type: 'thantra-doom-escape-arm' }, '*');
   }
 
-  function releaseAllKeys() {
-    for (const code of pressedDoomKeys) {
-      sendKey(1, code);
+  document.addEventListener('pointerlockchange', () => {
+    const lockedNow = document.pointerLockElement === canvas;
+    if (wasPointerLocked && !lockedNow) {
+      lastPointerUnlockAt = Date.now();
+      armEscape();
     }
-    pressedDoomKeys.clear();
-    if (activeTurnKey) {
-      sendKey(1, activeTurnKey);
-      activeTurnKey = 0;
-    }
-    if (turnReleaseTimer) {
-      window.clearTimeout(turnReleaseTimer);
-      turnReleaseTimer = 0;
-    }
-  }
-
-  function frameLoop(now) {
-    if (stopped) return;
-    rafId = window.requestAnimationFrame(frameLoop);
-    if (!exportsRef || typeof exportsRef.doom_loop_step !== 'function') return;
-    if (now - lastStepAt < 26) return; // Cap around ~35Hz Doom tic cadence
-    lastStepAt = now;
-    try {
-      exportsRef.doom_loop_step();
-    } catch (err) {
-      if (overlayEl) {
-        overlayEl.hidden = false;
-        overlayEl.textContent = `Halted: ${err instanceof Error ? err.message : String(err)}`;
-      }
-      stopped = true;
-    }
-  }
-
-  async function bootDoom() {
-    if (!canvas || !ctx) return;
-    stopped = false;
-    releaseAllKeys();
-    if (overlayEl) {
-      overlayEl.hidden = false;
-      overlayEl.textContent = 'Loading doom.wasm...';
-    }
-
-    memory = new WebAssembly.Memory({ initial: 108 });
-    imageData = ctx.createImageData(DOOM_WIDTH, DOOM_HEIGHT);
-    const startTime = performance.now();
-
-    const importObject = {
-      js: {
-        js_console_log(ptr, len) {
-          const msg = decodeString(ptr, len).trim();
-          if (msg && msg.length < 160) {
-            setStatus(msg);
-          }
-        },
-        js_stdout(ptr, len) {
-          void decodeString(ptr, len);
-        },
-        js_stderr(ptr, len) {
-          const msg = decodeString(ptr, len).trim();
-          if (msg) console.warn('[wasm-doom]', msg);
-        },
-        js_milliseconds_since_start() {
-          return Math.floor(performance.now() - startTime);
-        },
-        js_draw_screen(ptr) {
-          if (!memory || !ctx || !imageData) return;
-          const byteLen = DOOM_WIDTH * DOOM_HEIGHT * 4;
-          const src = new Uint8ClampedArray(memory.buffer, ptr, byteLen);
-          imageData.data.set(src);
-          ctx.putImageData(imageData, 0, 0);
-        },
-      },
-      env: {
-        memory,
-      },
-    };
-
-    try {
-      let instanceResult;
-      if (typeof WebAssembly.instantiateStreaming === 'function') {
-        try {
-          instanceResult = await WebAssembly.instantiateStreaming(
-            fetch('./doom.wasm', { cache: 'force-cache' }),
-            importObject
-          );
-        } catch {
-          const resp = await fetch('./doom.wasm', { cache: 'force-cache' });
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          const bytes = await resp.arrayBuffer();
-          instanceResult = await WebAssembly.instantiate(bytes, importObject);
-        }
-      } else {
-        const resp = await fetch('./doom.wasm', { cache: 'force-cache' });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const bytes = await resp.arrayBuffer();
-        instanceResult = await WebAssembly.instantiate(bytes, importObject);
-      }
-
-      exportsRef = instanceResult.instance.exports;
-      if (exportsRef.memory instanceof WebAssembly.Memory) {
-        memory = exportsRef.memory;
-      }
-      if (typeof exportsRef.main === 'function') {
-        exportsRef.main();
-      }
-      if (overlayEl) overlayEl.hidden = true;
-      canvas.focus();
-      window.cancelAnimationFrame(rafId);
-      rafId = window.requestAnimationFrame(frameLoop);
-      window.parent?.postMessage({ type: 'thantra-doom-ready' }, '*');
-    } catch (err) {
-      setStatus(`Failed to boot Doom: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  function exitChamber() {
-    window.cancelAnimationFrame(rafId);
-    stopped = true;
-    releaseAllKeys();
-    try {
-      if (document.pointerLockElement === canvas) {
-        document.exitPointerLock?.();
-      }
-    } catch {
-      // Ignore pointer lock exit errors
-    }
-    window.parent?.postMessage({ type: 'thantra-doom-exit' }, '*');
-  }
+    wasPointerLocked = lockedNow;
+  });
 
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        const now = Date.now();
-        if (document.pointerLockElement === canvas) {
-          try {
-            document.exitPointerLock?.();
-          } catch {
-            // Ignore pointer lock errors
-          }
-          lastEscAt = now;
-          window.parent?.postMessage({ type: 'thantra-doom-escape-arm' }, '*');
-        } else if (now - lastEscAt <= 1500) {
-          exitChamber();
-          return;
-        } else {
-          lastEscAt = now;
-          window.parent?.postMessage({ type: 'thantra-doom-escape-arm' }, '*');
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      const now = Date.now();
+      if (document.pointerLockElement === canvas) {
+        try {
+          document.exitPointerLock?.();
+        } catch {
+          // Ignore pointer lock exit errors
         }
+        armEscape();
+        return;
       }
-
-      const code = doomKeyCodeFromEvent(e);
-      if (!code) return;
-      if (
-        e.key.startsWith('Arrow') ||
-        e.key === ' ' ||
-        e.key === 'Tab' ||
-        e.key === 'Control'
-      ) {
-        e.preventDefault();
+      // Ignore same-gesture echo right after browser released pointer lock
+      if (now - lastPointerUnlockAt < 180) {
+        return;
       }
-      if (!pressedDoomKeys.has(code)) {
-        pressedDoomKeys.add(code);
-        sendKey(0, code);
+      if (now - lastEscAt <= 1500) {
+        window.parent?.postMessage({ type: 'thantra-doom-exit' }, '*');
+        return;
       }
+      armEscape();
     },
-    { passive: false }
+    { capture: true }
   );
-
-  window.addEventListener('keyup', (e) => {
-    const code = doomKeyCodeFromEvent(e);
-    if (!code) return;
-    pressedDoomKeys.delete(code);
-    sendKey(1, code);
-  });
-
-  window.addEventListener('blur', () => {
-    releaseAllKeys();
-  });
 
   window.addEventListener('message', (event) => {
     if (event.origin && event.origin !== window.location.origin) return;
     const payload = event.data;
-    if (payload && payload.type === 'thantra-doom-audio') {
-      // Reserved for WebAudio mute state sync
-      void payload.muted;
+    if (!payload || typeof payload !== 'object') return;
+    if (payload.type === 'thantra-doom-audio') {
+      applyAudioMuteState(Boolean(payload.muted));
+      canvas?.focus();
+    } else if (payload.type === 'thantra-doom-focus') {
+      canvas?.focus();
     }
   });
 
   if (canvas) {
-    canvas.addEventListener('pointerdown', (e) => {
+    canvas.addEventListener('click', () => {
       canvas.focus();
-      if (document.pointerLockElement !== canvas) {
+      if (document.pointerLockElement !== canvas && typeof canvas.requestPointerLock === 'function') {
         try {
-          const lockResult = canvas.requestPointerLock?.();
-          if (lockResult && typeof lockResult.catch === 'function') {
-            lockResult.catch(() => {});
+          const maybePromise = canvas.requestPointerLock();
+          if (maybePromise && typeof maybePromise.catch === 'function') {
+            maybePromise.catch(() => {});
           }
         } catch {
-          // Ignore pointer lock errors in restricted iframes
+          // Ignore pointer lock rejection in sandboxed iframes
         }
       }
-      if (e.button === 0 && !pressedDoomKeys.has(KEY_FIRE)) {
-        pressedDoomKeys.add(KEY_FIRE);
-        sendKey(0, KEY_FIRE);
-      }
-    });
-
-    canvas.addEventListener('pointerup', (e) => {
-      if (e.button === 0 && pressedDoomKeys.has(KEY_FIRE)) {
-        pressedDoomKeys.delete(KEY_FIRE);
-        sendKey(1, KEY_FIRE);
-      }
-    });
-
-    canvas.addEventListener('mousemove', (e) => {
-      if (document.pointerLockElement !== canvas) return;
-      const dx = e.movementX || 0;
-      if (Math.abs(dx) < 2) return;
-      const turnKey = dx < 0 ? KEY_LEFT : KEY_RIGHT;
-      if (activeTurnKey && activeTurnKey !== turnKey) {
-        sendKey(1, activeTurnKey);
-      }
-      if (activeTurnKey !== turnKey) {
-        activeTurnKey = turnKey;
-        sendKey(0, turnKey);
-      }
-      if (turnReleaseTimer) window.clearTimeout(turnReleaseTimer);
-      turnReleaseTimer = window.setTimeout(() => {
-        if (activeTurnKey) {
-          sendKey(1, activeTurnKey);
-          activeTurnKey = 0;
-        }
-        turnReleaseTimer = 0;
-      }, Math.min(95, Math.max(28, Math.abs(dx) * 3)));
     });
   }
 
-  void bootDoom();
+  async function bootFreedoom() {
+    try {
+      setStatus('Loading Freedoom Phase 1');
+      const [wadResp, cfgResp] = await Promise.all([
+        fetch('./freedoom1.wad.gz'),
+        fetch('./default.cfg'),
+      ]);
+      if (!wadResp.ok) throw new Error(`Missing freedoom1.wad.gz (HTTP ${wadResp.status})`);
+      if (!cfgResp.ok) throw new Error(`Missing default.cfg (HTTP ${cfgResp.status})`);
+
+      const [wadCompressedBuf, cfgBuf] = await Promise.all([
+        wadResp.arrayBuffer(),
+        cfgResp.arrayBuffer(),
+      ]);
+
+      setStatus('Unpacking WAD');
+      const wadBytes = await decompressIfGzip(wadCompressedBuf);
+      const cfgBytes = new Uint8Array(cfgBuf);
+
+      setStatus('Starting Chocolate Doom');
+      window.Module = {
+        noInitialRun: true,
+        canvas,
+        locateFile: (path) => `./${path}`,
+        preRun: [
+          () => {
+            window.Module.FS.createDataFile('/', 'freedoom1.wad', wadBytes, true, true, true);
+            window.Module.FS.createDataFile('/', 'default.cfg', cfgBytes, true, true, true);
+          },
+        ],
+        onRuntimeInitialized: () => {
+          try {
+            window.Module.callMain([
+              '-iwad',
+              'freedoom1.wad',
+              '-window',
+              '-nogui',
+              '-nomusic',
+              '-config',
+              'default.cfg',
+            ]);
+            if (overlayEl) overlayEl.hidden = true;
+            canvas?.focus();
+            window.parent?.postMessage({ type: 'thantra-doom-ready' }, '*');
+          } catch (err) {
+            setStatus(`Engine error: ${err instanceof Error ? err.message : String(err)}`);
+          }
+        },
+        print: (text) => {
+          if (typeof text === 'string' && text.includes('I_InitGraphics')) {
+            if (overlayEl) overlayEl.hidden = true;
+          }
+        },
+        printErr: (text) => {
+          if (typeof text === 'string' && text.toLowerCase().includes('error')) {
+            console.warn('[freedoom]', text);
+          }
+        },
+      };
+
+      const script = document.createElement('script');
+      script.src = './websockets-doom.js';
+      script.async = true;
+      script.onerror = () => {
+        setStatus('Failed to load websockets-doom.js');
+      };
+      document.body.appendChild(script);
+    } catch (err) {
+      setStatus(`Failed to launch Freedoom: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  void bootFreedoom();
 })();

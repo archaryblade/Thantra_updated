@@ -430,9 +430,9 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
 
               {experimentalEnabled ? (
                 <div className="mt-3 border-t border-slate-200/50 pt-3 dark:border-white/10">
-                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-300">
+                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-300">
                     <FlaskConical className="h-3.5 w-3.5" />
-                    <span>{lang === 'si' ? 'පර්යේෂණාත්මක මෙවලම්' : 'Experimental Tools'}</span>
+                    <span>{lang === 'si' ? 'පර්යේෂණාත්මක මෙවලම්' : 'Experimental tools'}</span>
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {experimentalPlugins.map((plugin) => {
@@ -445,7 +445,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
                           key={plugin.id}
                           type="button"
                           onClick={() => togglePlugin(plugin.id)}
-                          className={`flex items-center justify-between gap-2.5 rounded-xl p-3 text-left transition-all ${
+                          className={`flex items-center justify-between gap-2.5 rounded-xl p-3 text-left transition-colors ${
                             isAdded
                               ? 'bg-[var(--accent-soft)] text-slate-900 dark:text-white'
                               : 'glass-subtle opacity-85 hover:opacity-100'
@@ -515,7 +515,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
         >
           <div className="mb-1.5 flex items-center justify-between px-1">
             {!sidebarCollapsed && (
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 {lang === 'si' ? 'සක්‍රීය මෙවලම්' : 'Enabled'}
               </span>
             )}
@@ -599,13 +599,13 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
               return (
                 <React.Fragment key={plugin.id}>
                   {showExperimentalDivider && (
-                    <div className="hidden md:flex items-center gap-1.5 px-2 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-600/90 dark:text-amber-300/90">
+                    <div className="hidden md:flex items-center gap-1.5 px-2 pt-2 pb-0.5 text-[11px] font-medium text-amber-600/90 dark:text-amber-300/90">
                       <FlaskConical className="h-3 w-3 shrink-0" />
                       <span>{lang === 'si' ? 'පර්යේෂණාත්මක' : 'Experimental'}</span>
                     </div>
                   )}
                   <div
-                    className={`relative flex h-10 shrink-0 items-center rounded-xl transition-all duration-200 ${
+                    className={`relative flex h-10 shrink-0 items-center rounded-xl transition-colors duration-200 ${
                       sidebarCollapsed ? 'mx-auto w-10 justify-center' : 'w-full justify-between gap-1 px-1.5'
                     } ${
                       selected
@@ -653,7 +653,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
                                   stopAction();
                                 }
                               }}
-                              className={`absolute -right-2 -top-2 h-2.5 w-2.5 cursor-pointer rounded-full ring-2 ring-slate-950/70 transition-all duration-200 hover:scale-125 hover:bg-rose-500 ${
+                              className={`absolute -right-2 -top-2 h-2.5 w-2.5 cursor-pointer rounded-full ring-2 ring-slate-950/70 transition-colors duration-200 hover:bg-rose-500 ${
                                 status.alert ? 'bg-rose-500' : 'bg-emerald-500'
                               }`}
                             />
@@ -691,10 +691,10 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
                             }}
                             title={t('nav.stopTool', { tool: pluginTitle })}
                             aria-label={t('nav.stopTool', { tool: pluginTitle })}
-                            className="group/dot flex h-6 w-6 items-center justify-center rounded-full transition-all duration-200 hover:bg-rose-500/15"
+                            className="group/dot flex h-6 w-6 items-center justify-center rounded-full transition-colors duration-200 hover:bg-rose-500/15"
                           >
                             <span
-                              className={`h-2.5 w-2.5 rounded-full transition-all duration-200 group-hover/dot:scale-125 group-hover/dot:bg-rose-500 ${
+                              className={`h-2.5 w-2.5 rounded-full transition-colors duration-200 group-hover/dot:bg-rose-500 ${
                                 status.alert ? 'bg-rose-500' : 'bg-emerald-500'
                               }`}
                             />

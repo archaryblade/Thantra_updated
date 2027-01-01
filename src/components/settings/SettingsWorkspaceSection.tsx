@@ -302,7 +302,7 @@ export const SettingsWorkspaceSection: React.FC<SettingsWorkspaceSectionProps> =
                       displayName: e.target.value.slice(0, 40),
                     })
                   }
-                  placeholder={isSi ? 'උදා: කසුන් පෙරේරා' : 'e.g., Kasun Perera'}
+                  placeholder={isSi ? 'උදා: ඔබේ නම' : 'e.g., Your name'}
                   className="mt-1 w-full rounded-lg border border-slate-300/70 bg-white/80 px-3 py-1.5 text-xs text-slate-900 dark:border-white/15 dark:bg-slate-950/60 dark:text-slate-100"
                 />
               </label>
@@ -319,8 +319,8 @@ export const SettingsWorkspaceSection: React.FC<SettingsWorkspaceSectionProps> =
                   }
                   placeholder={
                     isSi
-                      ? 'උදා: 2027 භෞතික විද්‍යා අංශය · දිවයිනේ ප්‍රථම ස්ථානය'
-                      : 'e.g., 2027 Physical Science · Island Rank'
+                      ? 'උදා: 2027 භෞතික විද්‍යා අංශය'
+                      : 'e.g., 2027 Physical Science'
                   }
                   className="mt-1 w-full rounded-lg border border-slate-300/70 bg-white/80 px-3 py-1.5 text-xs text-slate-900 dark:border-white/15 dark:bg-slate-950/60 dark:text-slate-100"
                 />
@@ -697,7 +697,7 @@ export const SettingsWorkspaceSection: React.FC<SettingsWorkspaceSectionProps> =
                 if (isPointer) {
                   const rect = e.currentTarget.getBoundingClientRect();
                   const ratio = (e.clientX - rect.left) / Math.max(1, rect.width);
-                  if (ratio >= 0.34 && ratio <= 0.66) {
+                  if (ratio >= 0.37 && ratio <= 0.63) {
                     e.preventDefault();
                     e.stopPropagation();
                     onClose();
@@ -707,7 +707,7 @@ export const SettingsWorkspaceSection: React.FC<SettingsWorkspaceSectionProps> =
                 }
                 onToggleExperimentalFeatures?.(!db.experimentalFeaturesEnabled);
               }}
-              className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+              className={`relative inline-flex h-5 w-[52px] shrink-0 cursor-pointer items-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
                 db.experimentalFeaturesEnabled
                   ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]'
                   : 'border-slate-300 bg-slate-300/70 dark:border-white/20 dark:bg-white/15'
@@ -717,13 +717,13 @@ export const SettingsWorkspaceSection: React.FC<SettingsWorkspaceSectionProps> =
                 aria-hidden="true"
                 className={`pointer-events-none absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full ${
                   db.experimentalFeaturesEnabled
-                    ? 'bg-white/60'
-                    : 'bg-slate-500/75 dark:bg-white/40'
+                    ? 'bg-white/65'
+                    : 'bg-slate-500/75 dark:bg-white/45'
                 }`}
               />
               <span
                 className={`pointer-events-none relative z-10 block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform ${
-                  db.experimentalFeaturesEnabled ? 'translate-x-[21px]' : 'translate-x-[3px]'
+                  db.experimentalFeaturesEnabled ? 'translate-x-[33px]' : 'translate-x-[3px]'
                 }`}
               />
             </button>

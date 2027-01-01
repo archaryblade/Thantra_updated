@@ -135,9 +135,9 @@ export const TripleBeamBalance: React.FC<TripleBeamBalanceProps> = ({
             onBuildStage={(_stage, layer) => {
               // Studio bench surface
               layer.add(
-                new Konva.Rect({ x: 0, y: 0, width: 460, height: 152, fill: '#0f172a' }),
-                new Konva.Rect({ x: 0, y: 152, width: 460, height: 36, fill: '#854d0e', opacity: 0.55 }),
-                new Konva.Line({ points: [0, 152, 460, 152], stroke: '#d97706', strokeWidth: 2 })
+                new Konva.Rect({ x: 0, y: 0, width: 460, height: 152, fill: '#0b1220' }),
+                new Konva.Rect({ x: 0, y: 152, width: 460, height: 36, fill: '#111827' }),
+                new Konva.Line({ points: [0, 152, 460, 152], stroke: '#334155', strokeWidth: 1.5 })
               );
 
               // Balance heavy base & fulcrum pillar

@@ -215,7 +215,7 @@ export const LabGraphPlotter: React.FC<LabGraphPlotterProps> = ({ practical, row
     hoverIdx !== null && analysis ? analysis.points.find((p) => p.idx === hoverIdx) ?? null : null;
 
   return (
-    <div className="glass-panel rounded-xl p-4">
+    <div className="rounded-lg border border-slate-200/80 bg-slate-50/40 p-3 dark:border-white/10 dark:bg-white/[0.02]">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -252,7 +252,19 @@ export const LabGraphPlotter: React.FC<LabGraphPlotterProps> = ({ practical, row
 
       {cfg ? (
         analysis && analysis.points.length > 0 ? (
-          <div className="glass-subtle relative overflow-hidden rounded-lg p-2">
+          <div className="relative overflow-hidden rounded-lg border border-slate-200/80 bg-white p-2 dark:border-white/10 dark:bg-slate-950/60">
+            {practical.id === 'phy-26' && secondaryPoints.length > 0 && (
+              <div className="mb-1 flex items-center justify-end gap-3 px-1 text-[10.5px] text-slate-600 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-sky-600" />
+                  {isSi ? 'ජලය' : 'Water'}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                  {isSi ? 'ද්‍රවය' : 'Liquid'}
+                </span>
+              </div>
+            )}
             <svg viewBox={`0 0 ${W} ${H}`} fill="currentColor" className="h-auto w-full select-none">
               {/* Grid lines & axis ticks */}
               {xTicks.map((xv, i) => {
@@ -510,11 +522,11 @@ export const LabGraphPlotter: React.FC<LabGraphPlotterProps> = ({ practical, row
       {/* Derived Quantity & Standard Reference Verification */}
       {(cfg?.deriveFromRegression || locPractical.standardValue) && (
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div className="glass-subtle rounded-lg px-3 py-2">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <div className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
               {cfg?.deriveFromRegression?.label || t('lab.measuredValue')}
             </div>
-            <div className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-white">
+            <div className="mt-0.5 font-mono text-xs font-semibold text-slate-900 tabular-nums dark:text-white">
               {measuredVal !== null
                 ? `${formatNum(measuredVal, 3)} ${cfg?.deriveFromRegression?.unit || locPractical.standardValue?.unit || ''}`
                 : '—'}
@@ -526,11 +538,11 @@ export const LabGraphPlotter: React.FC<LabGraphPlotterProps> = ({ practical, row
             )}
           </div>
 
-          <div className="glass-subtle rounded-lg px-3 py-2">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <div className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
               {t('lab.standardValue')}
             </div>
-            <div className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-white">
+            <div className="mt-0.5 font-mono text-xs font-semibold text-slate-900 tabular-nums dark:text-white">
               {stdRef !== undefined
                 ? `${formatNum(stdRef, 3)} ${cfg?.deriveFromRegression?.unit || locPractical.standardValue?.unit || ''}`
                 : '—'}
@@ -542,8 +554,8 @@ export const LabGraphPlotter: React.FC<LabGraphPlotterProps> = ({ practical, row
             )}
           </div>
 
-          <div className="glass-subtle rounded-lg px-3 py-2">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <div className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
               {t('lab.percentError')}
             </div>
             <div

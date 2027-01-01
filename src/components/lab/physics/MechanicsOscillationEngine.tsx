@@ -317,14 +317,13 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
         y: 204,
         width: 540,
         height: 36,
-        fill: '#78350f',
-        opacity: 0.72,
+        fill: '#111827',
         cornerRadius: [0, 0, 8, 8],
       });
       const benchEdge = new Konva.Line({
         points: [0, 204, 540, 204],
-        stroke: '#d97706',
-        strokeWidth: 2,
+        stroke: '#334155',
+        strokeWidth: 1.5,
       });
       layer.add(bg, benchWood, benchEdge);
 
@@ -446,8 +445,8 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
           );
           caption.text(
             L.isSi
-              ? `RK4 · l = ${L.pendLenM.toFixed(2)} m · g = ${L.gravityG.toFixed(2)} m/s² · බෝලය ඇදගෙන නිදහස් කරන්න`
-              : `RK4 · l = ${L.pendLenM.toFixed(2)} m · g = ${L.gravityG.toFixed(2)} m/s² · Grab & release bob (<10° for SHM)`
+              ? `l = ${L.pendLenM.toFixed(2)} m · g = ${L.gravityG.toFixed(2)} m/s² · බෝලය ඇදගෙන නිදහස් කරන්න`
+              : `l = ${L.pendLenM.toFixed(2)} m · g = ${L.gravityG.toFixed(2)} m/s² · Grab & release bob (<10° for SHM)`
           );
         }, layer);
         anim.start();
@@ -564,8 +563,8 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
           cycleBadge.text(`${L.springCycles} ${L.isSi ? 'දෝලන' : 'cycles'}`);
           caption.text(
             L.isSi
-              ? `RK4 · k = ${L.springKVal.toFixed(1)} N/m · ස්කන්ධය පහළට ඇද අතහරින්න`
-              : `RK4 · k = ${L.springKVal.toFixed(1)} N/m · Pull mass down & release to oscillate`
+              ? `k = ${L.springKVal.toFixed(1)} N/m · ස්කන්ධය පහළට ඇද අතහරින්න`
+              : `k = ${L.springKVal.toFixed(1)} N/m · Pull mass down & release to oscillate`
           );
         }, layer);
         anim.start();
@@ -1143,10 +1142,18 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
     youngs: 'යං මාපාංකය',
   };
 
+  const modeLabelEn: Record<string, string> = {
+    parallelogram: 'Parallelogram of Forces',
+    moments: 'Principle of Moments',
+    pendulum: 'Simple Pendulum',
+    spring: 'Helical Spring',
+    youngs: "Young's Modulus",
+  };
+
   const stageNode = (
       <div className="rounded-xl border border-slate-200/80 bg-slate-950 p-4 text-slate-100 dark:border-white/10">
         <LabCanvasHeader
-          title={isSi ? `සජීවී යාන්ත්‍ර විද්‍යා පීඨිකාව · ${modeLabelSi[mode] || mode}` : `Konva + RK4 · ${mode.toUpperCase()}`}
+          title={isSi ? (modeLabelSi[mode] || mode) : (modeLabelEn[mode] || mode)}
           hint={t('lab.dragHint')}
           readout={readoutText}
         />
@@ -1179,7 +1186,7 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
       <LabExampleBar examples={examples} />
 
       {/* Sliders (Radix UI Slider) */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className={`grid grid-cols-1 gap-3 ${mode === 'pendulum' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         {mode === 'pendulum' && (
           <>
             <LabSlider
@@ -1219,7 +1226,6 @@ export const MechanicsOscillationEngine: React.FC<SimEngineProps> = ({
                 setGravityG(v);
                 onSetInteraction?.('interacted', true);
               }}
-              className="sm:col-span-2"
             />
           </>
         )}

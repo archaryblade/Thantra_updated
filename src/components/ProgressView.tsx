@@ -136,7 +136,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   const weightDiag = useMemo(() => computeWeightPlateauDiagnostic(db, today), [db, today]);
   const [weightDateInput, setWeightDateInput] = useState(today);
   const [weightInput, setWeightInput] = useState<string>(() =>
-    weightDiag.latestWeightKg !== null ? String(weightDiag.latestWeightKg) : '68'
+    weightDiag.latestWeightKg !== null ? String(weightDiag.latestWeightKg) : ''
   );
 
   // Build 14-day window ending today
@@ -434,7 +434,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                       onUpdatePaperYears(curStart <= 1970 ? 2015 : 1970, Math.max(2026, curEnd));
                     }}
                     title={t('progress.eraSelector')}
-                    className="glass-subtle rounded-lg border border-transparent px-2 py-0.5 font-mono text-[11px] font-medium transition-all duration-200 hover:border-[var(--accent-primary)] hover:text-slate-900 dark:hover:text-white whitespace-nowrap"
+                    className="glass-subtle rounded-lg border border-transparent px-2 py-0.5 font-mono text-[11px] font-medium transition-colors duration-200 hover:border-[var(--accent-primary)] hover:text-slate-900 dark:hover:text-white whitespace-nowrap"
                   >
                     {(db.routineBlueprint?.paperYearStart ?? 2015) <= 1970
                       ? `${t('progress.eraAll')} ✓`
@@ -652,7 +652,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                   key={cls.id}
                   type="button"
                   onClick={() => setActiveClassId(cls.id)}
-                  className={`rounded-xl border px-3.5 py-2 text-left text-xs transition-all duration-200 ${
+                  className={`rounded-xl border px-3.5 py-2 text-left text-xs transition-colors duration-200 ${
                     isSel
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-slate-900 shadow-xs dark:text-white'
                       : 'glass-subtle border-transparent text-slate-700 hover:border-slate-300/60 hover:brightness-110 dark:text-slate-200 dark:hover:border-white/20'
@@ -1091,7 +1091,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                   <input
                     type="text"
                     value={activeTerm.notes || ''}
-                    placeholder={lang === 'si' ? 'උදා: පන්තියේ ස්ථානය' : 'e.g. Rank 4 / 120'}
+                    placeholder={lang === 'si' ? 'උදා: පන්තියේ ස්ථානය හෝ සටහන්' : 'e.g., Class rank or feedback'}
                     onChange={(e) => onUpdateTermTest(activeTerm.term, { notes: e.target.value })}
                     className="mt-0.5 w-full rounded border border-slate-300/70 bg-white/80 px-2 py-1 text-xs text-slate-900 dark:border-white/15 dark:bg-slate-950/60 dark:text-slate-100"
                   />
@@ -1327,11 +1327,11 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
       <MagicCard className="rounded-2xl border border-slate-200/70 p-5 dark:border-white/10">
         <AppCollapsibleSection
           sectionKey="progress_weight_check"
-          title={lang === 'si' ? 'සතිපතා ඉරිදා බර පරීක්ෂාව' : 'Weekly Sunday Weight Check'}
+          title={lang === 'si' ? 'සතිපතා බර සටහන' : 'Weekly weigh-in'}
           subtitle={
             lang === 'si'
-              ? 'සෑම ඉරිදාවකම උදෑසන බර සටහන් කර දින 14 ප්‍රගතිය මැන බලන්න.'
-              : 'Log a quick Sunday weigh-in to track lean trend vs. 14-day plateaus.'
+              ? 'අවශ්‍ය නම් සතිපතා බර සටහන් කරන්න'
+              : 'Log an optional weekly weigh-in'
           }
           lang={lang}
           className="border-0 bg-transparent p-0 shadow-none"

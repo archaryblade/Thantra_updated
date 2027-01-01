@@ -11,15 +11,15 @@ interface LabButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<LabButtonVariant, string> = {
-  primary: 'accent-btn font-semibold',
+  primary: 'accent-btn font-medium shadow-xs',
   secondary:
-    'glass-subtle text-slate-800 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white font-medium',
+    'border border-slate-300/80 bg-white text-slate-800 hover:bg-slate-50 hover:text-slate-950 dark:border-white/12 dark:bg-white/[0.04] dark:text-slate-100 dark:hover:bg-white/[0.08] font-medium',
   emerald:
-    'bg-emerald-600 text-white hover:bg-emerald-500 font-semibold',
+    'bg-emerald-600 text-white hover:bg-emerald-500 font-medium shadow-xs',
   amber:
-    'border border-amber-500/45 bg-amber-500/15 text-amber-800 hover:bg-amber-500/25 dark:text-amber-300 dark:hover:bg-amber-500/25 font-medium',
+    'border border-amber-500/35 bg-amber-500/10 text-amber-800 hover:bg-amber-500/18 dark:text-amber-300 dark:hover:bg-amber-500/20 font-medium',
   active:
-    'border border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)] dark:text-sky-300 font-semibold hover:brightness-110',
+    'border border-[var(--accent-primary)] bg-[var(--accent-soft)] text-sky-800 dark:text-sky-200 font-medium',
 };
 
 export const LabButton: React.FC<LabButtonProps> = ({
@@ -30,7 +30,10 @@ export const LabButton: React.FC<LabButtonProps> = ({
   children,
   ...rest
 }) => {
-  const sizeCls = size === 'xs' ? 'px-2.5 py-1 text-[11px] rounded-md' : 'px-3 py-2 text-xs rounded-lg';
+  const sizeCls =
+    size === 'xs'
+      ? 'px-2.5 py-1 text-[11px] rounded-md'
+      : 'px-3 py-1.5 text-xs rounded-lg';
   return (
     <button
       type={type}
@@ -56,10 +59,10 @@ export const LabChip: React.FC<LabChipProps> = ({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
         selected
           ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] font-semibold text-sky-800 dark:text-sky-200'
-          : 'glass-subtle text-slate-700 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white'
+          : 'border-slate-200/90 bg-slate-50/70 text-slate-700 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white'
       } ${className}`}
       {...rest}
     >
@@ -93,13 +96,13 @@ export const LabSlider: React.FC<LabSliderProps> = ({
 }) => {
   return (
     <div
-      className={`glass-subtle rounded-xl p-3 transition-colors ${
-        highlighted ? 'ring-1 ring-[var(--accent-primary)]' : ''
+      className={`rounded-xl border border-slate-200/80 bg-slate-50/60 px-3 py-2.5 transition-colors dark:border-white/10 dark:bg-white/[0.03] ${
+        highlighted ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40' : ''
       } ${className}`}
     >
-      <div className="mb-2 flex items-center justify-between gap-2 text-xs font-medium text-slate-800 dark:text-slate-100">
+      <div className="mb-2 flex items-center justify-between gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
         <span className="truncate">{label}</span>
-        <span className="shrink-0 font-mono text-xs font-semibold text-[var(--accent-hover)] tabular-nums">
+        <span className="shrink-0 min-w-[3.5rem] text-right font-mono text-xs font-semibold text-sky-700 tabular-nums dark:text-sky-300">
           {valueText}
         </span>
       </div>
@@ -114,12 +117,12 @@ export const LabSlider: React.FC<LabSliderProps> = ({
           }
         }}
         aria-label={label}
-        className="relative flex h-5 w-full touch-none select-none items-center cursor-pointer"
+        className="relative flex h-5 w-full cursor-pointer touch-none select-none items-center"
       >
-        <Slider.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-slate-300/70 dark:bg-white/15">
+        <Slider.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-slate-200 dark:bg-white/15">
           <Slider.Range className="absolute h-full rounded-full bg-[var(--accent-primary)]" />
         </Slider.Track>
-        <Slider.Thumb className="block h-4 w-4 rounded-full border-2 border-white bg-[var(--accent-primary)] shadow-md transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-hover)]" />
+        <Slider.Thumb className="block h-4 w-4 rounded-full border-2 border-white bg-[var(--accent-primary)] shadow-sm transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-hover)] dark:border-slate-900" />
       </Slider.Root>
     </div>
   );
@@ -144,9 +147,9 @@ export const LabExampleBar: React.FC<LabExampleBarProps> = ({ examples, label })
   if (examples.length === 0) return null;
 
   return (
-    <div className="glass-subtle flex flex-wrap items-center gap-1.5 rounded-xl px-3 py-2">
-      <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-        <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+    <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/50 px-3 py-2 dark:border-white/10 dark:bg-white/[0.02]">
+      <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+        <Sparkles className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
         {label || t('lab.testExamples')}:
       </span>
       {examples.map((ex) => (
@@ -154,7 +157,7 @@ export const LabExampleBar: React.FC<LabExampleBarProps> = ({ examples, label })
           key={ex.id}
           selected={ex.active}
           onClick={ex.onSelect}
-          className="px-2 py-1 text-[11px]"
+          className="px-2 py-0.5 text-[11px]"
         >
           {isSi && ex.labelSi ? ex.labelSi : ex.label}
         </LabChip>
@@ -184,28 +187,28 @@ export const LabCanvasHeader: React.FC<LabCanvasHeaderProps> = ({
 }) => {
   const { t } = useI18n();
   return (
-    <div className="mb-3 flex min-h-[28px] items-center justify-between gap-2">
-      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-        <span className="truncate font-mono text-xs uppercase tracking-wider text-sky-400">
+    <div className="mb-3 flex min-h-[30px] flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/10 pb-2.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-slate-100">
           {title}
         </span>
         {hint && (
-          <span className="hidden shrink-0 truncate rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] text-sky-300 sm:inline-block max-w-[200px]">
-            {hint}
+          <span className="hidden max-w-[220px] truncate text-[11px] text-slate-400 sm:inline-block">
+            · {hint}
           </span>
         )}
         {onToggleRun && (
           <button
             type="button"
             onClick={onToggleRun}
-            className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-200 hover:bg-slate-800 hover:text-white"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/15 bg-white/[0.08] px-2 py-0.5 text-[11px] font-medium text-slate-100 transition-colors hover:bg-white/[0.14] hover:text-white"
           >
             {running ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
             {running ? pauseLabel || t('common.pause') : playLabel || t('common.resume')}
           </button>
         )}
       </div>
-      <span className="shrink-0 whitespace-nowrap font-mono text-xs font-semibold text-emerald-400 tabular-nums">
+      <span className="min-w-0 break-words font-mono text-[11px] font-semibold text-emerald-400 tabular-nums sm:shrink-0 sm:whitespace-nowrap sm:text-xs">
         {readout}
       </span>
     </div>

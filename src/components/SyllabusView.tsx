@@ -276,8 +276,8 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
               <BookOpen className="accent-text mx-auto h-8 w-8 opacity-80" />
               <h2 className="mt-3 text-base font-semibold text-slate-900 dark:text-slate-100">
                 {lang === 'si'
-                  ? 'තවම විෂය නිර්දේශයක් හෝ විෂයයන් පූරණය කර නැත'
-                  : 'No syllabus or subjects loaded yet'}
+                  ? 'විෂය නිර්දේශයක් පූරණය කර නැත'
+                  : 'No syllabus loaded'}
               </h2>
               <p className="mx-auto mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
                 {lang === 'si'
@@ -394,7 +394,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                           onClick={() =>
                             onUpdatePaperYears(curStart <= 1970 ? 2015 : 1970, Math.max(2026, curEnd))
                           }
-                          className="glass-subtle rounded-lg border border-transparent px-2 py-0.5 text-[11px] font-medium transition-all duration-200 hover:border-[var(--accent-primary)] whitespace-nowrap"
+                          className="glass-subtle rounded-lg border border-transparent px-2 py-0.5 text-[11px] font-medium transition-colors duration-200 hover:border-[var(--accent-primary)] whitespace-nowrap"
                           title={t('syllabus.paperRange')}
                         >
                           {curStart <= 1970
@@ -508,7 +508,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                           {g.theoryPct}%
                         </span>
                         <div
-                          className="w-full rounded-t bg-blue-600 transition-all"
+                          className="w-full rounded-t bg-blue-600 transition-[height]"
                           style={{ height: `${Math.max(4, g.theoryPct * 0.78)}%` }}
                         />
                       </div>
@@ -517,7 +517,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                           {g.avgPct}%
                         </span>
                         <div
-                          className="w-full rounded-t bg-amber-500 transition-all"
+                          className="w-full rounded-t bg-amber-500 transition-[height]"
                           style={{ height: `${Math.max(4, g.avgPct * 0.78)}%` }}
                         />
                       </div>
@@ -526,7 +526,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                           {g.masteredPct}%
                         </span>
                         <div
-                          className="w-full rounded-t bg-emerald-500 transition-all"
+                          className="w-full rounded-t bg-emerald-500 transition-[height]"
                           style={{ height: `${Math.max(4, g.masteredPct * 0.78)}%` }}
                         />
                       </div>
