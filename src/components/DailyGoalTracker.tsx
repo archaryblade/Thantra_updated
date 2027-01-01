@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Check,
+  ChevronDown,
   Code2,
   Compass,
   Dumbbell,
@@ -112,6 +113,7 @@ export const DailyGoalTracker: React.FC<DailyGoalTrackerProps> = ({
   const [customTitle, setCustomTitle] = useState('');
   const [customAspect, setCustomAspect] = useState<DailyGoalAspect>('education');
   const [customXp, setCustomXp] = useState<number>(120);
+  const [showIdeas, setShowIdeas] = useState(false);
   const [commonDatasetItems, setCommonDatasetItems] = useState<DailyGoalTemplate[]>([]);
 
   useEffect(() => {
@@ -358,8 +360,29 @@ export const DailyGoalTracker: React.FC<DailyGoalTrackerProps> = ({
           </div>
         )}
 
-        {/* Aspect Tabs & Inbuilt Hobby Goal Sets */}
-        <div className="space-y-2.5 rounded-xl border border-slate-200/70 bg-slate-900/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.02]">
+        {/* Aspect Tabs & Inbuilt Hobby Goal Sets (collapsed by default unless user types a keyword) */}
+        <div className="space-y-2">
+          <button
+            type="button"
+            aria-expanded={showIdeas || Boolean(customTitle.trim())}
+            onClick={() => setShowIdeas((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-900/[0.05] hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+          >
+            <Sparkles className="accent-text h-3.5 w-3.5 shrink-0" />
+            <span>
+              {showIdeas || customTitle.trim()
+                ? isSi ? 'ඉලක්ක අදහස් සඟවන්න' : 'Hide goal ideas'
+                : isSi ? 'ඉලක්ක අදහස් පිරික්සන්න (විනෝදාංශ 8ක් ඇතුළුව)' : 'Browse goal ideas (incl. 8 hobby packs)'}
+            </span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                showIdeas || customTitle.trim() ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {(showIdeas || Boolean(customTitle.trim())) && (
+          <div className="space-y-2.5 rounded-xl border border-slate-200/70 bg-slate-900/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.02]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1">
               {ASPECT_OPTIONS.map((opt) => {
@@ -492,6 +515,8 @@ export const DailyGoalTracker: React.FC<DailyGoalTrackerProps> = ({
               })
             )}
           </div>
+          </div>
+          )}
         </div>
       </div>
     </AppCollapsibleSection>

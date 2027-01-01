@@ -22,10 +22,10 @@ import { whiteboardToolPlugin } from './whiteboardTool.tsx';
  * hidden until `db.experimentalFeaturesEnabled` is enabled in Settings.
  */
 export const TOOL_PLUGINS: ToolPlugin[] = [
-  sleepDetectorToolPlugin,
   dictionaryToolPlugin,
   ambientMixerToolPlugin,
   formulaSheetToolPlugin,
+  sleepDetectorToolPlugin,
   practiceLabToolPlugin,
   paperHubToolPlugin,
   omrSheetToolPlugin,

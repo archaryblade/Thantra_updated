@@ -130,7 +130,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
   );
 
   const [activeToolId, setActiveToolId] = useState<string>(
-    () => requestedToolId || enabledPlugins[0]?.id || 'sleep_detector'
+    () => requestedToolId || enabledPlugins[0]?.id || 'dictionary'
   );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showManageTools, setShowManageTools] = useState(false);

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
+  ChevronDown,
   Film,
   FolderOpen,
   Monitor,
@@ -47,6 +48,9 @@ export const SettingsWallpapersSection: React.FC<SettingsWallpapersSectionProps>
   const [uploading, setUploading] = useState(false);
   const [replaceOnFolder, setReplaceOnFolder] = useState(true);
   const [dragOver, setDragOver] = useState(false);
+  const [showVideoStudio, setShowVideoStudio] = useState(
+    () => appearance.wallpaperId === 'video'
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -145,26 +149,37 @@ export const SettingsWallpapersSection: React.FC<SettingsWallpapersSectionProps>
 
   return (
     <>
-      {/* Live Video Wallpaper Studio */}
-      <div className="space-y-4">
-        <div className="row-between">
-          <div className="section-heading">
+      {/* Live Video Wallpaper Studio (collapsible so Backdrop stays calm by default) */}
+      <div className="rounded-xl border border-slate-200/70 bg-slate-900/[0.02] p-3.5 dark:border-white/10 dark:bg-white/[0.02]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-expanded={showVideoStudio}
+            onClick={() => setShowVideoStudio((prev) => !prev)}
+            className="flex items-center gap-2 text-left text-sm font-semibold text-slate-900 hover:opacity-85 dark:text-slate-100"
+          >
             <Film className="h-4 w-4 accent-text" />
             <span>
               {isSi
-                ? `සජීවී වීඩියෝ (${playlist.length})`
-                : `Live Video (${playlist.length})`}
+                ? `සජීවී වීඩියෝ පසුබිම (${playlist.length})`
+                : `Live Video Studio (${playlist.length})`}
             </span>
-          </div>
+            <ChevronDown
+              className={`h-4 w-4 text-slate-500 transition-transform duration-200 dark:text-slate-400 ${
+                showVideoStudio ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                setShowVideoStudio(true);
                 onUpdateAppearance({
                   wallpaperId: 'video',
                   solidMode: false,
-                })
-              }
+                });
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 appearance.wallpaperId === 'video' && !appearance.solidMode
                   ? 'accent-btn'
@@ -176,11 +191,14 @@ export const SettingsWallpapersSection: React.FC<SettingsWallpapersSectionProps>
                   ? 'වීඩියෝව සක්‍රීයයි'
                   : 'Video Active'
                 : isSi
-                  ? 'වීඩියෝ පසුබිම සක්‍රීය කරන්න'
-                  : 'Enable Video Backdrop'}
+                  ? 'සක්‍රීය කරන්න'
+                  : 'Enable'}
             </button>
           </div>
         </div>
+
+        {showVideoStudio && (
+        <div className="mt-4 space-y-4">
 
         {/* Upload Dropzone + Folder & File Selectors */}
         <div
@@ -585,6 +603,8 @@ export const SettingsWallpapersSection: React.FC<SettingsWallpapersSectionProps>
               })}
             </div>
           </div>
+        )}
+        </div>
         )}
       </div>
 

@@ -535,6 +535,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   const [showBreakPicker, setShowBreakPicker] = useState(false);
   const [customBreakMin, setCustomBreakMin] = useState(15);
   const [showCoachPanel, setShowCoachPanel] = useState(true);
+  const [showSprintDetails, setShowSprintDetails] = useState(false);
+  const [showSessionOptions, setShowSessionOptions] = useState(false);
   const [showAddStrength, setShowAddStrength] = useState(false);
   const [strengthTitle, setStrengthTitle] = useState('');
   const [strengthUnit, setStrengthUnit] = useState('kg');
@@ -1133,14 +1135,14 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 isSi ? `දින ${rawDaysToAl} ක්` : `${rawDaysToAl}d left`
               )}
             </div>
-            <div className="mt-1 font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400 truncate">
+            <div className="mt-1 font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
               {trainingEnabled
                 ? isSi
-                  ? `${trainingShortLabel} ${stats.vt}% · වාර ${stats.term}%`
-                  : `${trainingShortLabel} ${stats.vt}% · Term ${stats.term}%`
+                  ? `${stats.vt}% · වාර ${stats.term}%`
+                  : `Body ${stats.vt}% · Term ${stats.term}%`
                 : isSi
-                  ? `වාර / ඇගයීම් ${stats.term}%`
-                  : `Term / Eval ${stats.term}%`}
+                  ? `වාර ${stats.term}%`
+                  : `Term ${stats.term}%`}
             </div>
           </div>
           <AnimatedCircularProgressBar
@@ -1152,96 +1154,139 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         </div>
       </section>
 
-      {/* 7-Day Capped Sprint & Earned Recovery Quests */}
-      <div className="flex flex-col gap-2 border-t border-slate-200/60 px-4 py-2.5 text-xs dark:border-white/10 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <span className="inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-            <Flame className="accent-text h-3.5 w-3.5 shrink-0" />
-            {isSi ? 'දින 7 වේග සීමාව' : '7-Day Sprint Cap'}
-          </span>
-          <span className="font-mono text-[11px] font-semibold tabular-nums text-indigo-700 dark:text-indigo-300">
-            {isSi
-              ? `දින ${weeklySprint.sprintDay}/7 · වේග සැසි ${weeklySprint.completedSprints}`
-              : `Sprint Day ${weeklySprint.sprintDay}/7 · ${weeklySprint.completedSprints} sprints`}
-          </span>
-          <span className="font-mono text-[11px] tabular-nums text-slate-600 dark:text-slate-300">
-            {weeklySprint.earnedXp.toLocaleString()} / {weeklySprint.capXp.toLocaleString()} {xpLabel} ({weeklySprint.pct}%)
-          </span>
-          {isBentoTelemetry ? (
-            <div className="flex items-center gap-[2px]" aria-hidden="true">
-              {Array.from({ length: 20 }, (_, idx) => {
-                const filled = idx < Math.round((weeklySprint.pct / 100) * 20);
-                return (
-                  <span
-                    key={idx}
-                    className={`h-3 w-[2.5px] rounded-[1px] transition-colors ${
-                      filled ? 'bg-[var(--accent-primary)]' : 'bg-slate-300/60 dark:bg-white/12'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-          ) : (
-            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10">
-              <div
-                className="h-full transition-all duration-300"
-                style={{ width: `${weeklySprint.pct}%`, backgroundColor: 'var(--accent-primary)' }}
-              />
-            </div>
-          )}
-          {weeklySprint.capped && (
-            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-              {isSi ? 'සීමාව සම්පූර්ණයි' : 'Capped'}
+      {/* 7-Day Capped Sprint & Earned Recovery Quests (collapsed summary by default) */}
+      <div className="border-t border-slate-200/60 px-4 py-2 text-xs dark:border-white/10">
+        <button
+          type="button"
+          aria-expanded={showSprintDetails}
+          onClick={() => setShowSprintDetails((prev) => !prev)}
+          className="flex w-full flex-wrap items-center justify-between gap-2 text-left hover:opacity-85"
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+              <Flame className="accent-text h-3.5 w-3.5 shrink-0" />
+              {isSi ? 'දින 7 වේග සීමාව' : 'Sprint & Quests'}
             </span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
-            {isSi ? 'ප්‍රතිසාධන මෙහෙයුම්:' : 'Recovery Quests:'}
-          </span>
-          {weeklySprint.quests.map((q) => (
-            <button
-              key={q.id}
-              type="button"
-              disabled={!q.unlocked || q.claimed || !onClaimRecoveryQuest}
-              onClick={() => onClaimRecoveryQuest?.(q.id)}
-              title={
-                q.claimed
-                  ? isSi ? 'දැනටමත් ලබාගෙන ඇත' : 'Already claimed'
-                  : q.unlocked
-                    ? isSi ? `දඩ ලකුණු ${q.rewardXp} ක් ආපසු ලබාගන්න` : `Claim +${q.rewardXp} XP penalty relief`
-                    : isSi ? `සම්පූර්ණ වීමට ${q.progress}/${q.target}` : `Progress ${q.progress}/${q.target}`
-              }
-              className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-mono text-[10px] font-semibold transition ${
-                q.claimed
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                  : q.unlocked
-                    ? 'accent-btn hover:brightness-110'
-                    : 'glass-subtle text-slate-500 dark:text-slate-400 opacity-75'
-              }`}
-            >
-              <ShieldCheck className="h-3 w-3 shrink-0" />
-              <span>{isSi ? q.titleSi : q.titleEn}</span>
-              <span>
-                ({q.progress}/{q.target}) · {q.claimed ? (isSi ? 'ලැබුණි' : 'Claimed') : `+${q.rewardXp}`}
+            <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+              {weeklySprint.earnedXp.toLocaleString()} / {weeklySprint.capXp.toLocaleString()} {xpLabel} ({weeklySprint.pct}%)
+            </span>
+            {weeklySprint.capped && (
+              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                {isSi ? 'සීමාව සම්පූර්ණයි' : 'Capped'}
               </span>
-            </button>
-          ))}
-        </div>
+            )}
+          </div>
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            <span>
+              {showSprintDetails
+                ? isSi ? 'සඟවන්න' : 'Hide details'
+                : isSi
+                  ? `මෙහෙයුම් ${weeklySprint.quests.length}`
+                  : `${weeklySprint.quests.filter((q) => q.unlocked && !q.claimed).length > 0 ? `${weeklySprint.quests.filter((q) => q.unlocked && !q.claimed).length} ready · ` : ''}${weeklySprint.quests.length} quests`}
+            </span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform duration-200 ${showSprintDetails ? 'rotate-180' : ''}`}
+            />
+          </span>
+        </button>
+
+        {showSprintDetails && (
+          <div className="mt-2.5 flex flex-col gap-2 border-t border-slate-200/50 pt-2.5 dark:border-white/10 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+              <span className="font-mono text-[11px] font-semibold tabular-nums text-indigo-700 dark:text-indigo-300">
+                {isSi
+                  ? `දින ${weeklySprint.sprintDay}/7 · වේග සැසි ${weeklySprint.completedSprints}`
+                  : `Sprint Day ${weeklySprint.sprintDay}/7 · ${weeklySprint.completedSprints} sprints`}
+              </span>
+              {isBentoTelemetry ? (
+                <div className="flex items-center gap-[2px]" aria-hidden="true">
+                  {Array.from({ length: 20 }, (_, idx) => {
+                    const filled = idx < Math.round((weeklySprint.pct / 100) * 20);
+                    return (
+                      <span
+                        key={idx}
+                        className={`h-3 w-[2.5px] rounded-[1px] transition-colors ${
+                          filled ? 'bg-[var(--accent-primary)]' : 'bg-slate-300/60 dark:bg-white/12'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10">
+                  <div
+                    className="h-full transition-all duration-300"
+                    style={{ width: `${weeklySprint.pct}%`, backgroundColor: 'var(--accent-primary)' }}
+                  />
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                {isSi ? 'ප්‍රතිසාධන මෙහෙයුම්:' : 'Recovery Quests:'}
+              </span>
+              {weeklySprint.quests.map((q) => (
+                <button
+                  key={q.id}
+                  type="button"
+                  disabled={!q.unlocked || q.claimed || !onClaimRecoveryQuest}
+                  onClick={() => onClaimRecoveryQuest?.(q.id)}
+                  title={
+                    q.claimed
+                      ? isSi ? 'දැනටමත් ලබාගෙන ඇත' : 'Already claimed'
+                      : q.unlocked
+                        ? isSi ? `දඩ ලකුණු ${q.rewardXp} ක් ආපසු ලබාගන්න` : `Claim +${q.rewardXp} XP penalty relief`
+                        : isSi ? `සම්පූර්ණ වීමට ${q.progress}/${q.target}` : `Progress ${q.progress}/${q.target}`
+                  }
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-mono text-[10px] font-semibold transition ${
+                    q.claimed
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : q.unlocked
+                        ? 'accent-btn hover:brightness-110'
+                        : 'glass-subtle text-slate-500 dark:text-slate-400 opacity-75'
+                  }`}
+                >
+                  <ShieldCheck className="h-3 w-3 shrink-0" />
+                  <span>{isSi ? q.titleSi : q.titleEn}</span>
+                  <span>
+                    ({q.progress}/{q.target}) · {q.claimed ? (isSi ? 'ලැබුණි' : 'Claimed') : `+${q.rewardXp}`}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       </MagicCard>
       )}
 
       {/* Guided Task Assistant & Quick Deterministic Control Panel */}
-      <section className="glass-panel rounded-2xl p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <ShimmerButton
-            type="button"
-            onClick={() => onOpenWizard('choose')}
-          >
-            <ListChecks className="h-4 w-4" />
-            {isSi ? 'මඟපෙන්වන කාර්යය අරඹන්න' : 'Start Guided Task'}
-          </ShimmerButton>
+      <section className="glass-panel rounded-2xl p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <ShimmerButton
+              type="button"
+              onClick={() => onOpenWizard('choose')}
+            >
+              <ListChecks className="h-4 w-4" />
+              {isSi ? 'මඟපෙන්වන කාර්යය අරඹන්න' : 'Start Guided Task'}
+            </ShimmerButton>
+            <button
+              type="button"
+              aria-expanded={showSessionOptions}
+              onClick={() => setShowSessionOptions((prev) => !prev)}
+              className="glass-subtle inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 hover:brightness-110 dark:text-slate-200 whitespace-nowrap"
+            >
+              <span>
+                {isSi
+                  ? `සැසි විකල්ප · ${breakMin}${minUnit}`
+                  : `${focus === 'deep_focus' ? 'Deep Focus' : focus === 'balanced' ? 'Balanced' : focus === 'theory' ? 'Theory' : focus === 'paper' ? 'Practice' : trainingShortLabel} · ${intensity === 'hard' ? 'Hard' : intensity === 'light' ? 'Light' : 'Std'} · ${breakMin}${minUnit}`}
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 text-slate-500 transition-transform duration-200 ${showSessionOptions ? 'rotate-180' : ''}`}
+              />
+            </button>
+          </div>
           <button
             type="button"
             onClick={onOpenSetupModal}
@@ -1253,6 +1298,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
           </button>
         </div>
 
+        {showSessionOptions && (
         <div className="mt-4 flex flex-col gap-3 border-t border-slate-200/60 pt-4 dark:border-white/10 xl:flex-row xl:items-center xl:justify-between">
           {/* Primary Planning Tracks (Single-elevation tonal segments, zero nested cards) */}
           <div className="flex flex-wrap items-center gap-2.5">
@@ -1411,6 +1457,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             </button>
           </div>
         </div>
+        )}
 
         {focus === 'deep_focus' && adaptiveInsights.deepFocusAdaptiveNoteEn && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-slate-900/[0.03] px-3.5 py-2 text-xs text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">

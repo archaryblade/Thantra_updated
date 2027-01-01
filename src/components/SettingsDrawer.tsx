@@ -84,7 +84,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 }) => {
   const { lang, t } = useI18n();
   const isSi = lang === 'si';
-  const [section, setSection] = useState<SettingsSection>(initialSection || 'wallpapers');
+  const [section, setSection] = useState<SettingsSection>(initialSection || 'themes');
   useEffect(() => {
     if (initialSection) setSection(initialSection);
   }, [initialSection]);
