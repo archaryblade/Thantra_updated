@@ -13,6 +13,7 @@ import {
   Plus,
   ShieldAlert,
   Users,
+  Volume2,
   X,
 } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n.ts';
@@ -32,6 +33,7 @@ interface FloatingTimerProps {
   pausedBlock: ScheduleBlock | null;
   activeBreakBlock: ScheduleBlock | null;
   isPaperRunning?: boolean;
+  hasDesktopDock?: boolean;
   onAction: (id: string, action: 'start' | 'pause' | 'done' | 'trim_runaway') => void;
   onSkipBreak: (blockId: string) => void;
   onExtendBreak: (blockId: string, extraMin: number) => void;
@@ -43,6 +45,7 @@ export const FloatingTimer: React.FC<FloatingTimerProps> = ({
   pausedBlock,
   activeBreakBlock,
   isPaperRunning = false,
+  hasDesktopDock = false,
   onAction,
   onSkipBreak,
   onExtendBreak,
@@ -189,8 +192,11 @@ export const FloatingTimer: React.FC<FloatingTimerProps> = ({
           : 600;
     const remPct = clamp(Math.round((breakRemainingSec / totalBrkSec) * 100), 0, 100);
 
+    const dockBottomClass = hasDesktopDock ? 'md:bottom-[5.25rem]' : 'md:bottom-4';
     return (
-      <div className="glass-overlay fixed bottom-4 right-4 z-40 w-[25rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border-emerald-500/40 p-4 shadow-xl">
+      <div
+        className={`glass-overlay fixed bottom-[4.75rem] left-3 right-3 z-40 overflow-hidden rounded-2xl border-emerald-500/40 p-3.5 shadow-xl md:left-auto md:right-4 md:w-[23rem] md:max-w-[calc(100vw-2rem)] md:p-4 ${dockBottomClass}`}
+      >
         <BorderBeam size={58} duration={5} colorFrom="#10b981" colorTo="#34d399" />
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
           <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -255,8 +261,11 @@ export const FloatingTimer: React.FC<FloatingTimerProps> = ({
   const isRunaway = liveSec > Math.max(idealSec * 1.75, 4 * 3600);
   const minUnit = t('common.minutesShort');
 
+  const dockBottomClass = hasDesktopDock ? 'md:bottom-[5.25rem]' : 'md:bottom-4';
   return (
-    <div className="glass-overlay fixed bottom-4 right-4 z-40 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl p-4 shadow-2xl">
+    <div
+      className={`glass-overlay fixed bottom-[4.75rem] left-3 right-3 z-40 overflow-hidden rounded-2xl p-3.5 shadow-2xl md:left-auto md:right-4 md:w-80 md:max-w-[calc(100vw-2rem)] md:p-4 ${dockBottomClass}`}
+    >
       {block.status === 'running' && (
         <BorderBeam size={58} duration={5} borderWidth={1.5} />
       )}
@@ -409,10 +418,13 @@ interface MiniTimerDockProps {
   wakeful?: WakefulController;
   audioTools: StudyAudioToolsController;
   bodyDoubling: BodyDoublingController;
+  hasDesktopDock?: boolean;
+  floatingTimerOpen?: boolean;
+  sidebarOffsetClass?: string;
   onOpenTool: (toolId: string) => void;
 }
 
-const HoverStopDot: React.FC<{
+const PillStopButton: React.FC<{
   onStop: () => void;
   title: string;
   alert?: boolean;
@@ -422,13 +434,13 @@ const HoverStopDot: React.FC<{
     onClick={onStop}
     title={title}
     aria-label={title}
-    className="group/dot flex h-5 w-5 items-center justify-center rounded-full transition-all duration-200 hover:bg-rose-500/15"
+    className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors ${
+      alert
+        ? 'border-rose-500/50 bg-rose-500/20 text-rose-400 hover:bg-rose-500 hover:text-white'
+        : 'border-slate-300/60 bg-slate-900/[0.06] text-slate-600 hover:border-rose-500/50 hover:bg-rose-500/15 hover:text-rose-500 dark:border-white/15 dark:bg-white/[0.08] dark:text-slate-300 dark:hover:border-rose-400/50 dark:hover:bg-rose-500/20 dark:hover:text-rose-300'
+    }`}
   >
-    <span
-      className={`h-2.5 w-2.5 rounded-full transition-all duration-200 group-hover/dot:scale-110 group-hover/dot:bg-rose-500 ${
-        alert ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'
-      }`}
-    />
+    <X className="h-3 w-3 stroke-[2.25]" />
   </button>
 );
 
@@ -436,12 +448,16 @@ export const MiniTimerDock: React.FC<MiniTimerDockProps> = ({
   wakeful,
   audioTools,
   bodyDoubling,
+  hasDesktopDock = false,
+  floatingTimerOpen = false,
+  sidebarOffsetClass = 'md:left-4',
   onOpenTool,
 }) => {
   const { lang, t } = useI18n();
+  const isSi = lang === 'si';
   const hasChime = audioTools.chimeActive;
   const hasSleepFade = audioTools.sleepTimerTotalMin > 0;
-  const hasAmbient = audioTools.hasAmbientPlaying && !hasSleepFade && !hasChime;
+  const hasAmbient = audioTools.hasAmbientPlaying && !hasSleepFade;
   const hasRoomTimer =
     bodyDoubling.inRoom &&
     (bodyDoubling.timer.running || bodyDoubling.timer.remainingSec < bodyDoubling.timer.durationSec);
@@ -452,30 +468,34 @@ export const MiniTimerDock: React.FC<MiniTimerDockProps> = ({
 
   if (!hasChime && !hasSleepFade && !hasAmbient && !hasRoomTimer && !hasWakeful) return null;
 
+  const mobileBottomClass = floatingTimerOpen ? 'bottom-[15rem]' : 'bottom-[4.75rem]';
+  const desktopBottomClass = hasDesktopDock ? 'md:bottom-[5.25rem]' : 'md:bottom-4';
+
   return (
     <div
-      aria-label={t('tools.sidebarTitle')}
-      className="fixed bottom-20 left-4 z-30 flex flex-wrap items-center gap-2 print:hidden"
+      role="region"
+      aria-label={isSi ? 'සක්‍රීය කාල ගණක' : 'Active timers'}
+      className={`fixed left-3 right-3 z-30 flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-2 md:right-auto md:max-w-[calc(100vw-24rem)] print:hidden ${mobileBottomClass} ${desktopBottomClass} ${sidebarOffsetClass}`}
     >
       {hasWakeful && wakeful && (
-        <div className="glass-overlay flex items-center gap-2 rounded-xl px-3 py-2 text-xs shadow-lg">
+        <div className="glass-overlay flex items-center gap-2 rounded-full py-1.5 pl-3 pr-1.5 text-xs shadow-lg">
           <button
             type="button"
             onClick={() => onOpenTool('sleep_detector')}
-            className="flex items-center gap-1.5 font-medium text-slate-800 hover:underline dark:text-slate-100"
+            className="flex items-center gap-1.5 font-medium text-slate-800 hover:underline dark:text-slate-100 whitespace-nowrap"
           >
-            <Eye className={`h-3.5 w-3.5 ${wakeful.alerting ? 'text-rose-500' : 'text-emerald-500'}`} />
-            <span className="font-mono font-bold tabular-nums">
+            <Eye className={`h-3.5 w-3.5 shrink-0 ${wakeful.alerting ? 'text-rose-500 animate-pulse' : 'text-emerald-500'}`} />
+            <span className="font-semibold">
               {wakeful.alerting
-                ? lang === 'si'
-                  ? 'අනතුරු ඇඟවීම!'
-                  : 'ALERT'
-                : lang === 'si'
+                ? isSi
+                  ? 'අනතුරු!'
+                  : 'Alert'
+                : isSi
                   ? 'අවදියෙන්'
                   : 'Awake'}
             </span>
           </button>
-          <HoverStopDot
+          <PillStopButton
             onStop={() => wakeful.stopMonitoring()}
             title={t('nav.stopTool', { tool: t('tool.sleep_detector.title') })}
             alert={wakeful.alerting}
@@ -484,67 +504,88 @@ export const MiniTimerDock: React.FC<MiniTimerDockProps> = ({
       )}
 
       {hasChime && (
-        <div className="glass-overlay flex items-center gap-2 rounded-xl px-3 py-2 text-xs shadow-lg">
+        <div className="glass-overlay flex items-center gap-2 rounded-full py-1.5 pl-3 pr-1.5 text-xs shadow-lg">
           <button
             type="button"
             onClick={() => onOpenTool('ambient_mixer')}
-            className="flex items-center gap-1.5 font-medium text-slate-800 hover:underline dark:text-slate-100"
+            className="flex items-center gap-1.5 font-medium text-slate-800 hover:underline dark:text-slate-100 whitespace-nowrap"
           >
-            <Bell className="accent-text h-3.5 w-3.5" />
+            <Bell className="accent-text h-3.5 w-3.5 shrink-0" />
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              {isSi ? 'සීනුව' : 'Chime'}
+            </span>
             <span className="font-mono font-bold tabular-nums">
               {fmtMinSec(audioTools.chimeRemainingSec)}
             </span>
           </button>
-          <HoverStopDot
+          <PillStopButton
             onStop={audioTools.stopChime}
-            title={lang === 'si' ? 'කාල සීනුව නතර කරන්න' : 'Stop interval chime'}
+            title={isSi ? 'කාල සීනුව නතර කරන්න' : 'Stop interval chime'}
           />
         </div>
       )}
 
       {hasSleepFade && (
-        <div className="glass-overlay flex items-center gap-2 rounded-xl px-3 py-2 text-xs shadow-lg">
+        <div className="glass-overlay flex items-center gap-2 rounded-full py-1.5 pl-3 pr-1.5 text-xs shadow-lg">
           <button
             type="button"
             onClick={() => onOpenTool('ambient_mixer')}
-            className="flex items-center gap-1.5 font-medium text-slate-800 hover:underline dark:text-slate-100"
+            title={
+              isSi
+                ? 'පරිසර ශබ්ද මිශ්‍රණය විවෘත කරන්න (නින්ද කාල ගණකය)'
+                : 'Open Ambient Mixer (Sleep fade timer)'
+            }
+            className="flex items-center gap-1.5 font-medium text-slate-800 hover:underline dark:text-slate-100 whitespace-nowrap"
           >
-            <Moon className="h-3.5 w-3.5 text-amber-400" />
+            <Moon className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              {isSi ? 'නින්ද' : 'Sleep'}
+            </span>
             <span className="font-mono font-bold tabular-nums">
               {fmtMinSec(audioTools.sleepTimerRemainingSec)}
             </span>
+            {audioTools.hasAmbientPlaying && (
+              <Volume2
+                className="h-3 w-3 shrink-0 text-emerald-500"
+                aria-label={isSi ? 'පරිසර ශබ්ද සක්‍රීයයි' : 'Ambient audio playing'}
+              />
+            )}
           </button>
-          <HoverStopDot
+          <PillStopButton
             onStop={audioTools.stopSleepTimer}
-            title={lang === 'si' ? 'නින්ද කාල ගණකය නතර කරන්න' : 'Stop sleep fade timer'}
+            title={isSi ? 'නින්ද කාල ගණකය නතර කරන්න' : 'Stop sleep fade timer'}
           />
         </div>
       )}
 
       {hasAmbient && (
-        <div className="glass-overlay flex items-center gap-2 rounded-xl px-3 py-2 text-xs shadow-lg">
+        <div className="glass-overlay flex items-center gap-2 rounded-full py-1.5 pl-3 pr-1.5 text-xs shadow-lg">
           <button
             type="button"
             onClick={() => onOpenTool('ambient_mixer')}
-            className="flex items-center gap-1.5 font-medium text-slate-800 hover:underline dark:text-slate-100"
+            className="flex items-center gap-1.5 font-medium text-slate-800 hover:underline dark:text-slate-100 whitespace-nowrap"
           >
-            <span>{lang === 'si' ? 'පරිසර ශබ්ද සක්‍රීයයි' : 'Ambient On'}</span>
+            <Volume2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+            <span>{isSi ? 'පරිසර ශබ්ද' : 'Ambient'}</span>
           </button>
-          <HoverStopDot
+          <PillStopButton
             onStop={audioTools.stopAmbientAudio}
-            title={lang === 'si' ? 'පරිසර ශබ්ද නතර කරන්න' : 'Stop ambient audio'}
+            title={isSi ? 'පරිසර ශබ්ද නතර කරන්න' : 'Stop ambient audio'}
           />
         </div>
       )}
 
       {hasRoomTimer && (
-        <div className="glass-overlay flex items-center gap-2 rounded-xl px-3 py-2 text-xs shadow-lg">
+        <div className="glass-overlay flex items-center gap-1.5 rounded-full py-1.5 pl-3 pr-1.5 text-xs shadow-lg">
           <button
             type="button"
             onClick={() => onOpenTool('body_doubling')}
-            className="flex items-center gap-1.5 font-medium text-slate-800 hover:underline dark:text-slate-100"
+            className="flex items-center gap-1.5 font-medium text-slate-800 hover:underline dark:text-slate-100 whitespace-nowrap"
           >
-            <Users className="accent-text h-3.5 w-3.5" />
+            <Users className="accent-text h-3.5 w-3.5 shrink-0" />
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              {isSi ? 'කාමරය' : 'Room'}
+            </span>
             <span className="font-mono font-bold tabular-nums">
               {fmtMinSec(bodyDoubling.timer.remainingSec)}
             </span>
@@ -556,8 +597,9 @@ export const MiniTimerDock: React.FC<MiniTimerDockProps> = ({
                 onClick={() =>
                   bodyDoubling.updateSyncedTimer({ running: !bodyDoubling.timer.running })
                 }
-                className="glass-subtle rounded p-1 text-slate-600 transition-colors dark:text-slate-300"
+                className="glass-subtle inline-flex h-6 w-6 items-center justify-center rounded-full text-slate-600 transition-colors hover:brightness-110 dark:text-slate-300"
                 title={bodyDoubling.timer.running ? t('room.pauseTimer') : t('room.resumeTimer')}
+                aria-label={bodyDoubling.timer.running ? t('room.pauseTimer') : t('room.resumeTimer')}
               >
                 {bodyDoubling.timer.running ? (
                   <Pause className="h-3 w-3" />
@@ -565,7 +607,7 @@ export const MiniTimerDock: React.FC<MiniTimerDockProps> = ({
                   <Play className="h-3 w-3" />
                 )}
               </button>
-              <HoverStopDot
+              <PillStopButton
                 onStop={() =>
                   bodyDoubling.updateSyncedTimer({
                     running: false,

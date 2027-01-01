@@ -420,31 +420,64 @@ export const Dock: React.FC<DockProps> = ({
   iconDistance = 115,
 }) => {
   const mouseX = useMotionValue(Infinity);
+  const [supportsHover, setSupportsHover] = useState(true);
 
-  const flattenAndEnhance = (nodes: React.ReactNode): React.ReactNode =>
-    React.Children.map(nodes, (child) => {
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const sync = () => setSupportsHover(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
+  const flattenAndEnhance = (nodes: React.ReactNode): React.ReactNode[] => {
+    const out: React.ReactNode[] = [];
+    React.Children.forEach(nodes, (child) => {
+      if (child === null || child === undefined || typeof child === 'boolean') return;
+      if (Array.isArray(child)) {
+        out.push(...flattenAndEnhance(child));
+        return;
+      }
       if (React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment) {
-        return flattenAndEnhance(child.props.children);
+        out.push(...flattenAndEnhance(child.props.children));
+        return;
       }
       if (React.isValidElement<DockIconProps>(child) && child.type === DockIcon) {
-        return React.cloneElement(child, {
-          mouseX,
-          size: child.props.size ?? iconSize,
-          magnification: child.props.magnification ?? iconMagnification,
-          distance: child.props.distance ?? iconDistance,
-        });
+        out.push(
+          React.cloneElement(child, {
+            key: child.key ?? `dock-icon-${out.length}`,
+            mouseX: supportsHover ? mouseX : undefined,
+            size: child.props.size ?? iconSize,
+            magnification: supportsHover ? (child.props.magnification ?? iconMagnification) : (child.props.size ?? iconSize),
+            distance: child.props.distance ?? iconDistance,
+          })
+        );
+        return;
       }
-      return child;
+      if (React.isValidElement(child)) {
+        out.push(
+          child.key != null
+            ? child
+            : React.cloneElement(child, { key: `dock-el-${out.length}` })
+        );
+        return;
+      }
+      out.push(child);
     });
+    return out;
+  };
 
   const enhancedChildren = flattenAndEnhance(children);
 
   return (
     <motion.div
       data-slot="dock"
-      onMouseMove={(e) => mouseX.set(e.clientX)}
+      onMouseMove={(e) => {
+        if (supportsHover) mouseX.set(e.clientX);
+      }}
       onMouseLeave={() => mouseX.set(Infinity)}
-      className={`glass-panel no-scrollbar mx-auto flex min-h-[52px] w-max max-w-[calc(100vw-1rem)] items-end gap-1 overflow-x-auto rounded-2xl !px-2.5 !py-2 shadow-[0_18px_46px_-8px_rgba(0,0,0,0.65)] sm:gap-1.5 md:overflow-visible ${className}`}
+      className={`glass-panel mx-auto flex min-h-[52px] w-max max-w-[calc(100vw-1rem)] items-end gap-1 overflow-visible rounded-2xl !px-2.5 !py-2 shadow-[0_18px_46px_-8px_rgba(0,0,0,0.65)] sm:gap-1.5 ${className}`}
     >
       {enhancedChildren}
     </motion.div>
@@ -518,9 +551,15 @@ export const DockIcon: React.FC<DockIconProps> = ({
       ref={ref}
       type="button"
       data-slot="dock-icon"
-      onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
+      onClick={() => {
+        setHovered(false);
+        onClick?.();
+      }}
+      onMouseEnter={() => {
+        if (mouseX) setHovered(true);
+      }}
       onMouseLeave={() => setHovered(false)}
+      onBlur={() => setHovered(false)}
       aria-label={title}
       style={{ width, height: width }}
       className={`relative flex aspect-square shrink-0 cursor-pointer items-center justify-center rounded-xl transition-colors ${
@@ -530,7 +569,7 @@ export const DockIcon: React.FC<DockIconProps> = ({
       } ${className}`}
     >
       {hovered && title && (
-        <span className="pointer-events-none absolute -top-9 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-md border border-slate-200/70 bg-white/95 px-2 py-0.5 text-[11px] font-medium text-slate-800 shadow-md dark:border-white/15 dark:bg-slate-900/95 dark:text-slate-100">
+        <span className="pointer-events-none absolute -top-9 left-1/2 z-[60] -translate-x-1/2 whitespace-nowrap rounded-md border border-slate-200/80 bg-white/95 px-2 py-0.5 text-[11px] font-medium text-slate-800 shadow-md dark:border-white/15 dark:bg-slate-900/95 dark:text-slate-100">
           {title}
         </span>
       )}
@@ -543,7 +582,7 @@ export const DockIcon: React.FC<DockIconProps> = ({
       {(active || statusDot) && (
         <span
           aria-hidden="true"
-          className={`absolute -bottom-1 h-1 w-1 rounded-full ${dotClass}`}
+          className={`absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${dotClass}`}
         />
       )}
     </motion.button>

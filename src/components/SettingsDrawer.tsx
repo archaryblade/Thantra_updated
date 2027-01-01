@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Film, Palette, RotateCcw, Sliders, X } from 'lucide-react';
+import { Film, Palette, RotateCcw, Scale, Sliders, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import type {
   FocusMode,
@@ -48,6 +48,7 @@ interface SettingsDrawerProps {
   onReplayTour: () => void;
   onOpenSetupModal: () => void;
   onTriggerDoomEasterEgg?: () => void;
+  onOpenLegal?: () => void;
   onClose: () => void;
   initialSection?: SettingsSection;
   highlightExperimentalNonce?: number;
@@ -78,6 +79,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   onReplayTour,
   onOpenSetupModal,
   onTriggerDoomEasterEgg,
+  onOpenLegal,
   onClose,
   initialSection,
   highlightExperimentalNonce = 0,
@@ -308,6 +310,24 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 onResetSeed={onResetSeed}
               />
             </div>
+          )}
+        </div>
+
+        {/* Drawer Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 px-6 py-3 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <span>© 2027 archaryblade · Thantra Nous</span>
+          {onOpenLegal && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenLegal();
+              }}
+              className="inline-flex items-center gap-1.5 font-medium text-slate-700 underline decoration-slate-400/50 underline-offset-4 transition-colors hover:text-[var(--accent-primary)] dark:text-slate-200"
+            >
+              <Scale className="h-3.5 w-3.5" />
+              <span>{isSi ? 'ප්‍රකාශන හිමිකම් හා කොන්දේසි' : 'Copyright & Terms'}</span>
+            </button>
           )}
         </div>
       </motion.aside>

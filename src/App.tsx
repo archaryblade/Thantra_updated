@@ -162,6 +162,7 @@ import {
   markDoomEasterEggSeenClient,
 } from './lib/doomEasterEgg.ts';
 import { DoomEasterEggModal } from './components/DoomEasterEggModal.tsx';
+import { LegalModal } from './components/LegalModal.tsx';
 import type { FirebaseAuthSummary } from './tools/types.ts';
 import {
   appendAuditChainEntry,
@@ -271,6 +272,7 @@ export default function App() {
   const [showAcademicSetup, setShowAcademicSetup] = useState(false);
   const [showFeatureTour, setShowFeatureTour] = useState(false);
   const [showDoomEasterEgg, setShowDoomEasterEgg] = useState(false);
+  const [showLegalModal, setShowLegalModal] = useState(false);
   const [confirmEndDay, setConfirmEndDay] = useState(false);
   const [firebaseAuthState, setFirebaseAuthState] = useState<{ ready: boolean; user: User | null }>({
     ready: false,
@@ -2065,13 +2067,23 @@ export default function App() {
     bodyDoubling.inRoom ||
     paperHubGuard.active ||
     activePaperBlock?.status === 'running';
+  const floatingTimerOpen = Boolean(runningBlock || pausedBlock || activeBreakAnchor);
   const showFloatingDock =
     dockCfg.enabled !== false &&
     !isBentoTelemetry &&
     !showFocusOverlay &&
     !showSettings &&
     !showCommandPalette &&
-    !showAcademicSetup;
+    !showAcademicSetup &&
+    !showLegalModal &&
+    !showDoomEasterEgg;
+  const showMobileBottomNav =
+    !showFocusOverlay &&
+    !showSettings &&
+    !showCommandPalette &&
+    !showAcademicSetup &&
+    !showLegalModal &&
+    !showDoomEasterEgg;
   const menuBarCfg = {
     ...DEFAULT_APPEARANCE.menuBar!,
     ...appearance.menuBar,
@@ -2648,7 +2660,7 @@ export default function App() {
       {/* Dedicated Navigation Shells for Notebook Sheet, Telemetry Bento, and Swiss Editorial */}
       {isNotebookSheet && (
         <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-[#faf8f2]/95 dark:border-white/[0.08] dark:bg-[#141416]/95 print:hidden">
-          <div className="mx-auto flex h-12 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr]">
+          <div className="mx-auto flex h-12 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr]">
             <button
               type="button"
               onClick={() => navigateTab('planner')}
@@ -2659,10 +2671,10 @@ export default function App() {
                 alt={t('brand.full')}
                 className="h-5 w-5 rounded-sm object-contain"
               />
-              <span className="hidden sm:inline">{t('brand.full')}</span>
+              <span className="inline">{t('brand.full')}</span>
             </button>
 
-            <nav className="no-scrollbar flex items-center gap-1 overflow-x-auto md:justify-self-center" aria-label={t('nav.planner')}>
+            <nav className="no-scrollbar hidden items-center gap-1 overflow-x-auto md:flex md:justify-self-center" aria-label={t('nav.planner')}>
               {(
                 [
                   ['planner', t('nav.planner'), CalendarDays],
@@ -2767,7 +2779,7 @@ export default function App() {
       {isBentoTelemetry && (
         <>
           <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-md dark:border-white/[0.07] dark:bg-[#0b0c0e]/90 print:hidden">
-            <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:pl-24">
+            <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:pl-24">
               <button
                 type="button"
                 onClick={() => navigateTab('planner')}
@@ -2778,13 +2790,13 @@ export default function App() {
                   alt={t('brand.full')}
                   className="h-6 w-6 rounded-md object-contain"
                 />
-                <span className="hidden sm:inline">{t('brand.full')}</span>
+                <span className="inline">{t('brand.full')}</span>
               </button>
 
               {/* Top Centered Pill-Bar Navigation */}
               <nav
                 aria-label={t('nav.planner')}
-                className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full border border-slate-900/10 bg-slate-900/[0.04] p-1 dark:border-white/10 dark:bg-white/[0.04] lg:justify-self-center"
+                className="no-scrollbar hidden items-center gap-1 overflow-x-auto rounded-full border border-slate-900/10 bg-slate-900/[0.04] p-1 dark:border-white/10 dark:bg-white/[0.04] md:flex lg:justify-self-center"
               >
                 {(
                   [
@@ -2845,17 +2857,19 @@ export default function App() {
                   </button>
                 )}
                 {menuBarCfg.showDictionary !== false && (
-                  <DictionaryMenuBarApplet
-                    lang={lang}
-                    savedWords={db.dictionarySavedWords || []}
-                    globalMuted={Boolean(db.soundMuted)}
-                    onToggleSaveWord={(word) => {
-                      const norm = word.trim().toLowerCase();
-                      if (!norm) return;
-                      mutateDb((draft) => practice.toggleSavedDictionaryWord(draft, { word: norm }));
-                    }}
-                    onOpenDictionaryTool={(word) => handleOpenDictionaryWord(word)}
-                  />
+                  <div className="hidden sm:block">
+                    <DictionaryMenuBarApplet
+                      lang={lang}
+                      savedWords={db.dictionarySavedWords || []}
+                      globalMuted={Boolean(db.soundMuted)}
+                      onToggleSaveWord={(word) => {
+                        const norm = word.trim().toLowerCase();
+                        if (!norm) return;
+                        mutateDb((draft) => practice.toggleSavedDictionaryWord(draft, { word: norm }));
+                      }}
+                      onOpenDictionaryTool={(word) => handleOpenDictionaryWord(word)}
+                    />
+                  </div>
                 )}
                 <button
                   type="button"
@@ -2967,8 +2981,8 @@ export default function App() {
 
       {isSwissEditorial && (
         <header className="sticky top-0 z-30 border-b border-slate-900/15 bg-[var(--bg-canvas)]/95 dark:border-white/15 print:hidden">
-          <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-6 sm:px-10">
-            <div className="flex min-w-0 items-center gap-6">
+          <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-10">
+            <div className="flex h-full min-w-0 items-center gap-6">
               <button
                 type="button"
                 onClick={() => navigateTab('planner')}
@@ -2982,7 +2996,7 @@ export default function App() {
                 <span>{t('brand.full')}</span>
               </button>
 
-              <nav className="no-scrollbar flex h-full items-stretch gap-5 overflow-x-auto" aria-label={t('nav.planner')}>
+              <nav className="no-scrollbar hidden h-full items-stretch gap-5 overflow-x-auto md:flex" aria-label={t('nav.planner')}>
                 {(
                   [
                     ['planner', t('nav.planner')],
@@ -3527,35 +3541,48 @@ export default function App() {
 
       <footer
         className={`relative z-10 mx-auto print:hidden ${
-          dockCfg.enabled !== false ? 'pb-24' : 'pb-10'
+          dockCfg.enabled !== false ? 'pb-24' : 'pb-24 md:pb-10'
         } ${
           tab === 'lab' && Boolean(selectedLabPracticalId)
             ? 'w-full max-w-none px-4'
             : isMatteSidebar
-              ? 'max-w-7xl px-6 sm:px-8'
+              ? 'max-w-7xl px-4 sm:px-8'
               : isSwissEditorial
-                ? 'max-w-5xl px-6 sm:px-10'
+                ? 'max-w-5xl px-4 sm:px-10'
                 : isBentoTelemetry
                   ? 'max-w-7xl px-4 sm:px-6 lg:pl-24'
                   : 'max-w-7xl px-4 sm:px-6'
         }`}
       >
         <div
-          className={`flex flex-wrap items-center justify-center gap-1.5 border-t pt-5 text-xs ${
+          className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t pt-5 text-xs ${
             isSwissEditorial
               ? 'border-slate-900/15 text-slate-600 dark:border-white/15 dark:text-zinc-400'
               : 'border-slate-900/[0.08] text-slate-500 dark:border-white/[0.08] dark:text-zinc-400'
           }`}
         >
-          <span>{lang === 'si' ? 'නිර්මාණය' : 'Created by'}</span>
-          <a
-            href="https://github.com/archaryblade/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-medium text-slate-800 underline decoration-slate-400/50 underline-offset-4 transition-colors hover:text-[var(--accent-primary)] hover:decoration-[var(--accent-primary)] dark:text-zinc-200"
+          <span className="inline-flex items-center gap-1.5">
+            <span>{lang === 'si' ? 'නිර්මාණය' : 'Created by'}</span>
+            <a
+              href="https://github.com/archaryblade/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-slate-800 underline decoration-slate-400/50 underline-offset-4 transition-colors hover:text-[var(--accent-primary)] hover:decoration-[var(--accent-primary)] dark:text-zinc-200"
+            >
+              archaryblade
+            </a>
+          </span>
+          <span aria-hidden="true" className="opacity-45">
+            ·
+          </span>
+          <button
+            type="button"
+            data-testid="footer-legal-link"
+            onClick={() => setShowLegalModal(true)}
+            className="font-medium text-slate-600 underline decoration-slate-400/40 underline-offset-4 transition-colors hover:text-[var(--accent-primary)] hover:decoration-[var(--accent-primary)] dark:text-zinc-300"
           >
-            archaryblade
-          </a>
+            {lang === 'si' ? 'ප්‍රකාශන හිමිකම් හා කොන්දේසි' : 'Copyright & Terms'}
+          </button>
         </div>
       </footer>
       </div>
@@ -3683,6 +3710,7 @@ export default function App() {
             }}
             onReplayTour={() => setShowFeatureTour(true)}
             onOpenSetupModal={() => setShowAcademicSetup(true)}
+            onOpenLegal={() => setShowLegalModal(true)}
             onTriggerDoomEasterEgg={handleTriggerDoomEasterEgg}
             initialSection={settingsInitialSection}
             highlightExperimentalNonce={highlightExperimentalNonce}
@@ -3847,6 +3875,7 @@ export default function App() {
             );
           }
         }}
+        hasDesktopDock={showFloatingDock}
         onOpenFocusOverlay={() => setShowFocusOverlay(true)}
       />
 
@@ -3854,13 +3883,24 @@ export default function App() {
         audioTools={audioTools}
         bodyDoubling={bodyDoubling}
         wakeful={wakeful}
+        hasDesktopDock={showFloatingDock}
+        floatingTimerOpen={floatingTimerOpen}
+        sidebarOffsetClass={
+          isMatteSidebar
+            ? appSidebarCollapsed
+              ? 'md:left-[4.5rem]'
+              : 'md:left-[15rem]'
+            : isBentoTelemetry
+              ? 'lg:left-[5.5rem] md:left-4'
+              : 'md:left-4'
+        }
         onOpenTool={handleOpenTool}
       />
 
       {showFloatingDock && (
         <div
           aria-label={lang === 'si' ? 'ඉක්මන් ඩොක් තීරුව' : 'Quick Dock'}
-          className={`pointer-events-none fixed inset-x-0 bottom-3 z-30 flex justify-center px-3 print:hidden ${
+          className={`pointer-events-none fixed inset-x-0 bottom-3 z-30 hidden justify-center px-3 md:flex print:hidden ${
             isMatteSidebar
               ? appSidebarCollapsed
                 ? 'md:left-14'
@@ -3874,7 +3914,11 @@ export default function App() {
             onMouseEnter={() => setDockHovered(true)}
             onMouseLeave={() => setDockHovered(false)}
             onFocus={() => setDockHovered(true)}
-            onBlur={() => setDockHovered(false)}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setDockHovered(false);
+              }
+            }}
             className={`pointer-events-auto max-w-full transition-all duration-200 ${
               dockCfg.autoHide && !dockHovered
                 ? 'translate-y-[calc(100%-8px)] opacity-45 hover:translate-y-0 hover:opacity-100'
@@ -3993,6 +4037,75 @@ export default function App() {
         </div>
       )}
 
+      {showMobileBottomNav && (
+        <nav
+          aria-label={lang === 'si' ? 'ජංගම සංචාලන තීරුව' : 'Mobile navigation'}
+          data-testid="mobile-bottom-nav"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/92 backdrop-blur-md dark:border-white/[0.08] dark:bg-[#111214]/92 md:hidden print:hidden pb-[env(safe-area-inset-bottom)]"
+        >
+          <div
+            className={`grid ${
+              db.experimentalFeaturesEnabled ? 'grid-cols-5' : 'grid-cols-4'
+            } items-stretch`}
+          >
+            {(
+              [
+                ['planner', t('nav.planner'), CalendarDays],
+                ['syllabus', t('nav.syllabus'), BookOpen],
+                ['progress', t('nav.progress'), BarChart3],
+                ...(db.experimentalFeaturesEnabled
+                  ? [['lab', t('nav.lab'), FlaskConical] as [TabKey, string, typeof CalendarDays]]
+                  : []),
+                ['tools', t('nav.tools'), Wrench],
+              ] as Array<[TabKey, string, typeof CalendarDays]>
+            ).map(([k, label, Icon]) => {
+              const active = tab === k;
+              const showLiveDot = k === 'tools' && isAnyToolLive;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  data-testid={`mobile-nav-${k}`}
+                  aria-label={label}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => navigateTab(k)}
+                  className={`relative flex min-h-[58px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] transition-colors ${
+                    active
+                      ? 'font-semibold text-slate-900 dark:text-white'
+                      : 'font-medium text-slate-500 active:text-slate-900 dark:text-zinc-400 dark:active:text-white'
+                  }`}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0 left-1/2 h-[2px] w-9 -translate-x-1/2 rounded-full bg-[var(--accent-primary)]"
+                    />
+                  )}
+                  <span
+                    className={`relative inline-flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
+                      active
+                        ? 'bg-slate-900/[0.08] ring-1 ring-slate-900/10 dark:bg-white/[0.12] dark:ring-white/15'
+                        : ''
+                    }`}
+                  >
+                    <Icon className="h-[18px] w-[18px] stroke-[1.85]" />
+                    {showLiveDot && (
+                      <span
+                        aria-hidden="true"
+                        className={`absolute top-1 right-2.5 h-2 w-2 rounded-full ring-2 ring-white dark:ring-[#111214] ${
+                          wakeful.alerting ? 'bg-rose-500' : 'bg-emerald-500'
+                        }`}
+                      />
+                    )}
+                  </span>
+                  <span className="max-w-full truncate leading-tight">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
       {showFocusOverlay && (
         <FocusOverlay
           block={runningBlock || pausedBlock}
@@ -4032,12 +4145,17 @@ export default function App() {
         />
       )}
 
+      <LegalModal open={showLegalModal} onClose={() => setShowLegalModal(false)} />
+
       {appearance.showScrollTopButton !== false &&
         showScrollTop &&
+        !floatingTimerOpen &&
         !showFocusOverlay &&
         !showSettings &&
         !showAcademicSetup &&
-        !showCommandPalette && (
+        !showCommandPalette &&
+        !showLegalModal &&
+        !showDoomEasterEgg && (
           <button
             type="button"
             data-testid="btn-scroll-top"
@@ -4050,7 +4168,9 @@ export default function App() {
             }}
             title={lang === 'si' ? 'ඉහළට යන්න' : 'Scroll to top'}
             aria-label={lang === 'si' ? 'ඉහළට යන්න' : 'Scroll to top'}
-            className="glass-panel fixed right-4 bottom-20 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/60 text-slate-700 shadow-lg transition-transform hover:scale-105 hover:brightness-110 dark:border-white/15 dark:text-slate-100 sm:right-6 print:hidden"
+            className={`glass-panel fixed right-4 bottom-[4.75rem] z-30 flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/60 text-slate-700 shadow-lg transition-transform hover:scale-105 hover:brightness-110 dark:border-white/15 dark:text-slate-100 sm:right-6 print:hidden ${
+              showFloatingDock ? 'md:bottom-[5.25rem]' : 'md:bottom-6'
+            }`}
           >
             <ArrowUp className="h-4 w-4" />
           </button>
@@ -4059,6 +4179,8 @@ export default function App() {
       <Toaster
         theme={isCurrentDark ? 'dark' : 'light'}
         position="bottom-center"
+        offset={{ bottom: showFloatingDock ? 78 : 24 }}
+        mobileOffset={{ bottom: 124 }}
         toastOptions={{
           unstyled: true,
           classNames: {
